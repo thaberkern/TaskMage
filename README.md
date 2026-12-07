@@ -69,8 +69,20 @@
 
 ## Installation
 
-### Voraussetzungen
-TaskMage wird mit [Rust](https://www.rust-lang.org/) gebaut. Falls noch nicht vorhanden, installiere Rust über `rustup`:
+### 🚀 Schnellinstallation via Cargo (Plattformunabhängig)
+
+Wenn du [Rust & Cargo](https://www.rust-lang.org/) installiert hast, kannst du TaskMage auf **jedem Betriebssystem (macOS & Linux)** direkt aus dem Repository installieren:
+
+```bash
+cargo install --git https://github.com/thaberkern/TaskMage.git
+```
+
+Das Binary `taskmage` wird in `$HOME/.cargo/bin/taskmage` abgelegt und steht sofort im Terminal zur Verfügung.
+
+---
+
+### Voraussetzungen (falls Rust noch nicht installiert ist)
+
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 source "$HOME/.cargo/env"
@@ -80,19 +92,18 @@ source "$HOME/.cargo/env"
 
 ### macOS
 
-#### 1. Installation via Homebrew (Empfohlen)
+#### Option A: Homebrew Tap (Empfohlen)
 ```bash
 brew tap thaberkern/tap
 brew install taskmage
 ```
 
-#### 2. Direktinstallation via Cargo
+#### Option B: Direkt via Cargo
 ```bash
 cargo install --git https://github.com/thaberkern/TaskMage.git
 ```
-Das Binary `taskmage` wird in `$HOME/.cargo/bin/taskmage` installiert und steht systemweit zur Verfügung.
 
-#### 3. Aus den Quellen bauen
+#### Option C: Aus den Quellen bauen
 ```bash
 # Repository klonen
 git clone https://github.com/thaberkern/TaskMage.git
@@ -112,8 +123,13 @@ cp ./target/release/taskmage /usr/local/bin/  # optional
 
 ### Linux
 
-#### 1. Voraussetzungen installieren
-Unter Debian/Ubuntu:
+#### Option A: Direkt via Cargo
+```bash
+cargo install --git https://github.com/thaberkern/TaskMage.git
+```
+
+#### Option B: Aus den Quellen bauen
+Voraussetzungen unter Debian/Ubuntu:
 ```bash
 sudo apt update && sudo apt install -y build-essential git
 ```
@@ -122,12 +138,7 @@ Unter Fedora:
 sudo dnf groupinstall "Development Tools" && sudo dnf install -y git
 ```
 
-#### 2. Installation via Cargo
-```bash
-cargo install --git https://github.com/thaberkern/TaskMage.git
-```
-
-#### 3. Aus den Quellen bauen
+Bauen & Installieren:
 ```bash
 git clone https://github.com/thaberkern/TaskMage.git
 cd TaskMage
@@ -143,12 +154,17 @@ Stelle sicher, dass `~/.local/bin` in deiner `PATH`-Variable enthalten ist.
 
 ## Schnellstart
 
-1. Wechsle in das gewünschte Projektverzeichnis:
+1. **Installieren**:
+   ```bash
+   cargo install --git https://github.com/thaberkern/TaskMage.git
+   ```
+
+2. **In dein Projekt- oder Notizenverzeichnis wechseln**:
    ```bash
    cd ~/mein-projekt
    ```
 
-2. Starte TaskMage:
+3. **TaskMage starten**:
    ```bash
    taskmage
    ```
