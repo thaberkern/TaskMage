@@ -1,7 +1,7 @@
 # TaskMage Implementation Plan
 
 ## Current Status
-- **Active Phase**: Phase 3 (TUI Core, Terminal Lifecycle & State Management)
+- **Active Phase**: Phase 4 (Interactive UI Components & Features)
 - **Last Updated**: 2026-12-07
 
 ---
@@ -47,15 +47,17 @@
 - [x] Prompt user for Git commit approval for Phase 2
 
 ### Phase 3: TUI Core, Terminal Lifecycle & State Management
-- [ ] Implement terminal lifecycle in `src/ui/terminal.rs`:
+- [x] Implement terminal lifecycle in `src/ui/terminal.rs`:
   - Raw mode initialization, alternate screen buffer, panic hook for terminal restoration
-- [ ] Implement application state machine in `src/app.rs`:
+- [x] Implement application state machine in `src/app.rs`:
   - View states: `Onboarding`, `TaskList`, `TaskEditModal`, `ConfirmModal`
   - Input event handling (keyboard navigation, shortcuts)
-- [ ] Implement interactive First-Start Onboarding screen:
+- [x] Implement interactive First-Start Onboarding screen:
   - Input prompt for Markdown storage location and filename
   - Confirmation to initialize file and save `.taskmage.toml`
-- [ ] Verify build and prompt user for Git commit
+- [x] Write state machine and onboarding tests in `tests/app_test.rs`
+- [x] Run verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
+- [x] Prompt user for Git commit approval for Phase 3
 
 ### Phase 4: Interactive UI Components & Features
 - [ ] Implement main view layout:
