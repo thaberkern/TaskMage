@@ -1,7 +1,7 @@
 # TaskMage Implementation Plan
 
 ## Current Status
-- **Active Phase**: Phase 7 (Interactive Settings View & Status Management)
+- **Active Phase**: Phase 8 (Kanban Board View & Tab Navigation)
 - **Last Updated**: 2026-12-07
 
 ---
@@ -119,3 +119,19 @@
 - [x] Update `README.md` and `ARCHITECTURE.md`
 - [x] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
 - [x] Prompt user for Git commit approval for Phase 7
+
+### Phase 8: Kanban-Board-Ansicht & Tab-Navigation
+- [x] Implement `MainTab` (`List`, `Kanban`) and tab switching with keys `1` and `2` in `src/app.rs`
+- [x] Implement header tab bar (`[ 1: Liste ]   [ 2: Kanban ]`) in `src/ui/task_list.rs` and `src/ui/kanban.rs`
+- [x] Implement Kanban UI component in `src/ui/kanban.rs`:
+  - Columns dynamically based on `config.statuses`
+  - Cards rendering with title, status, priority badges, and `#tags`
+  - Visual focus indicators for active column and selected card
+- [x] Implement Kanban navigation and card shifting:
+  - Arrow keys / `h/j/k/l`: Move focus across columns and cards
+  - `Shift+←` / `Shift+→` (or `H` / `L`): Move card to previous/next status column and auto-save
+  - Create (`a`), edit (`e`), delete (`d`), and toggle (`Space`) in Kanban mode
+- [x] Add integration tests in `tests/app_test.rs`
+- [x] Update `README.md` and `ARCHITECTURE.md`
+- [x] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
+- [x] Prompt user for Git commit approval for Phase 8

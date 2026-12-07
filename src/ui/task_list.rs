@@ -31,17 +31,30 @@ pub fn render_main_view(
         .map(|p| p.display().to_string())
         .unwrap_or_else(|| "Keine Datei".to_string());
 
-    let header = Paragraph::new(Line::from(vec![
+    let header_line = Line::from(vec![
         Span::styled(
             format!(" 🔮 TaskMage v{} ", env!("CARGO_PKG_VERSION")),
             Style::default()
                 .fg(Color::Cyan)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::styled("• ", Style::default().fg(Color::DarkGray)),
+        Span::styled(" • ", Style::default().fg(Color::DarkGray)),
+        // Tab 1: Liste (active)
+        Span::styled(
+            "[ 1: Liste ]",
+            Style::default()
+                .fg(Color::Black)
+                .bg(Color::Yellow)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::raw(" "),
+        // Tab 2: Kanban (inactive)
+        Span::styled("[ 2: Kanban ]", Style::default().fg(Color::Gray)),
+        Span::styled(" • ", Style::default().fg(Color::DarkGray)),
         Span::styled(&file_display, Style::default().fg(Color::Yellow)),
-    ]))
-    .block(
+    ]);
+
+    let header = Paragraph::new(header_line).block(
         Block::default()
             .borders(Borders::ALL)
             .border_type(BorderType::Rounded)

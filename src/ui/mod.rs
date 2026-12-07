@@ -1,4 +1,5 @@
 pub mod confirm_modal;
+pub mod kanban;
 pub mod onboarding;
 pub mod settings;
 pub mod task_list;
@@ -6,6 +7,7 @@ pub mod task_modal;
 pub mod terminal;
 
 pub use confirm_modal::{ConfirmFocus, ConfirmModalState, render as render_confirm_modal};
+pub use kanban::{KanbanContext, render_kanban_board};
 pub use onboarding::{OnboardingFocus, OnboardingState, render as render_onboarding};
 pub use settings::{SettingsFocus, SettingsState, StatusDialogState, render as render_settings};
 pub use task_list::render_main_view;

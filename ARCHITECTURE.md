@@ -80,7 +80,14 @@ The codebase follows a modular clean-architecture design:
 ### ADR-005: Interactive UI Components & Navigation
 - **Decision**: Provide visual, modern TUI elements:
   - **Version in Title**: Header bars consistently display the application version (e.g. `🔮 TaskMage v0.1.0`).
-  - **Main View Layout**: Two-pane split: 60% Task list (left) and 40% Task details (right).
+  - **Tab Navigation**: Header contains tabs `[ 1: Liste ]` and `[ 2: Kanban ]` directly switchable via keys `1` and `2`.
+  - **Main View Layout (Tab 1: Liste)**: Two-pane split: 60% Task list (left) and 40% Task details (right).
+  - **Kanban Board View (Tab 2: Kanban)**:
+    - Multi-column layout where each column represents a status in the configured workflow pipeline.
+    - Columns display status title and task count (e.g. `In Umsetzung (2)`).
+    - Tasks are rendered as cards with title, status, priority color badge, and `#tags`.
+    - Selected card and active column are visually highlighted.
+    - Moving cards across columns: `Shift + ←` / `Shift + →` (or `H` / `L`) immediately transitions the task's status to the previous/next pipeline step and auto-saves to Markdown.
   - **Checkboxes**: Visual toggles (`[ ]` / `[✓]`) with Spacebar toggle and immediate auto-save.
   - **Color Highlights**: Priority badges (Red for `!high`, Yellow for `!medium`, Blue for `!low`, DarkGray for `None`), Magenta for `#tags`, Cyan for UI framing.
   - **Task Detail View**: Right pane renders full task details: Title, Status, Priority, Tags, Section, ID, and complete multiline notes.
@@ -92,13 +99,16 @@ The codebase follows a modular clean-architecture design:
     - **Task Add/Edit Modal**: Floating popup with text fields for Title, Tags, Section, multiline Notes; horizontal badge/pill selector for Priority (`[ None ] [ Low ] [ Medium ] [ High ]`); and interactive action buttons (`[ Speichern ]`, `[ Abbrechen ]`).
     - **Delete Confirmation Modal**: Safety prompt before removing a task.
   - **Navigation & Shortcuts**:
-    - Arrow keys (`↑`/`↓` or `k`/`j`): List navigation.
+    - `1` / `2`: Switch between List view and Kanban board view.
+    - Arrow keys (`↑`/`↓` or `k`/`j`): List / card navigation.
+    - Arrow keys (`←`/`→` or `h`/`l`): Column navigation in Kanban.
+    - `Shift + ←` / `Shift + →` or `H` / `L`: Move card between Kanban columns.
     - `Space`: Checkbox toggle (or select completed status in settings).
     - `s`: Cycle task status through the configured workflow steps.
     - `c` / `o`: Open / close Settings area.
-    - `a`: Add new task (or new status in settings).
-    - `e`: Edit selected task (or rename status in settings).
-    - `d`: Delete selected task (or remove status in settings).
+    - `a`: Add new task (defaults to active column status in Kanban).
+    - `e`: Edit selected task.
+    - `d`: Delete selected task.
     - `Tab` / `Shift-Tab`: Move focus between form fields and buttons.
     - `Enter`: Submit form or confirm action.
     - `Esc` / `q`: Close modal / settings or quit application.

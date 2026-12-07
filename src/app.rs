@@ -1,7 +1,8 @@
 use crate::config::{Config, PathResolution, init_tasks_file, resolve_tasks_path};
-use crate::domain::Document;
+use crate::domain::{Document, Task, TaskStatus};
 use crate::storage::{parse, serialize};
 use crate::ui::confirm_modal::{self, ConfirmFocus, ConfirmModalState};
+use crate::ui::kanban::render_kanban_board;
 use crate::ui::onboarding::{self, OnboardingFocus, OnboardingState};
 use crate::ui::settings::{self, SettingsFocus, SettingsState};
 use crate::ui::task_list::render_main_view;
@@ -11,6 +12,13 @@ use ratatui::Frame;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum MainTab {
+    #[default]
+    List,
+    Kanban,
+}
 
 #[derive(Debug)]
 pub enum AppView {
@@ -23,6 +31,9 @@ pub enum AppView {
 
 pub struct App {
     pub view: AppView,
+    pub active_tab: MainTab,
+    pub kanban_col_index: usize,
+    pub kanban_row_index: usize,
     pub working_dir: PathBuf,
     pub tasks_file: Option<PathBuf>,
     pub config: Config,
@@ -43,6 +54,9 @@ impl App {
                 let document = parse(&content);
                 Ok(Self {
                     view: AppView::TaskList,
+                    active_tab: MainTab::List,
+                    kanban_col_index: 0,
+                    kanban_row_index: 0,
                     working_dir,
                     tasks_file: Some(path),
                     config: loaded_config,
@@ -54,6 +68,9 @@ impl App {
             }
             PathResolution::NeedsOnboarding => Ok(Self {
                 view: AppView::Onboarding(OnboardingState::new()),
+                active_tab: MainTab::List,
+                kanban_col_index: 0,
+                kanban_row_index: 0,
                 working_dir,
                 tasks_file: None,
                 config: loaded_config,
@@ -68,7 +85,10 @@ impl App {
     pub fn handle_key(&mut self, key: KeyEvent) -> io::Result<()> {
         match &mut self.view {
             AppView::Onboarding(_) => self.handle_onboarding_key(key),
-            AppView::TaskList => self.handle_task_list_key(key),
+            AppView::TaskList => match self.active_tab {
+                MainTab::List => self.handle_task_list_key(key),
+                MainTab::Kanban => self.handle_kanban_key(key),
+            },
             AppView::TaskModal(_) => self.handle_task_modal_key(key),
             AppView::ConfirmDelete(_) => self.handle_confirm_delete_key(key),
             AppView::Settings(_) => self.handle_settings_key(key),
@@ -219,6 +239,13 @@ impl App {
                         self.status_message = Some(format!("Status geändert auf: {new_status}"));
                     }
                 }
+            }
+            KeyCode::Char('1') => {
+                self.active_tab = MainTab::List;
+            }
+            KeyCode::Char('2') => {
+                self.active_tab = MainTab::Kanban;
+                self.kanban_row_index = 0;
             }
             KeyCode::Char('c') | KeyCode::Char('o') => {
                 let settings = SettingsState::new(
@@ -551,6 +578,159 @@ impl App {
         Ok(())
     }
 
+    pub fn get_kanban_tasks(&self, col_index: usize) -> Vec<&Task> {
+        let Some(status_name) = self.config.statuses.get(col_index) else {
+            return Vec::new();
+        };
+
+        self.document
+            .tasks()
+            .into_iter()
+            .filter(|t| {
+                if t.status.as_str().eq_ignore_ascii_case(status_name) {
+                    true
+                } else if status_name.eq_ignore_ascii_case(&self.config.completed_status) {
+                    t.status.is_done()
+                } else if status_name.eq_ignore_ascii_case("offen") {
+                    !t.status.is_done()
+                        && !self
+                            .config
+                            .statuses
+                            .iter()
+                            .any(|s| s.eq_ignore_ascii_case(t.status.as_str()))
+                } else {
+                    false
+                }
+            })
+            .collect()
+    }
+
+    fn handle_kanban_key(&mut self, key: KeyEvent) -> io::Result<()> {
+        let col_count = self.config.statuses.len();
+
+        match key.code {
+            KeyCode::Char('q') | KeyCode::Esc => {
+                self.should_quit = true;
+            }
+            KeyCode::Char('1') => {
+                self.active_tab = MainTab::List;
+            }
+            KeyCode::Char('2') => {
+                self.active_tab = MainTab::Kanban;
+            }
+            KeyCode::Char('c') | KeyCode::Char('o') => {
+                let settings = SettingsState::new(
+                    self.config.statuses.clone(),
+                    self.config.completed_status.clone(),
+                );
+                self.view = AppView::Settings(settings);
+            }
+            KeyCode::Left | KeyCode::Char('h') => {
+                if key.modifiers.contains(KeyModifiers::SHIFT) || key.code == KeyCode::Char('H') {
+                    self.shift_kanban_card(-1)?;
+                } else if self.kanban_col_index > 0 {
+                    self.kanban_col_index -= 1;
+                    self.kanban_row_index = 0;
+                }
+            }
+            KeyCode::Char('H') => {
+                self.shift_kanban_card(-1)?;
+            }
+            KeyCode::Right | KeyCode::Char('l') => {
+                if key.modifiers.contains(KeyModifiers::SHIFT) || key.code == KeyCode::Char('L') {
+                    self.shift_kanban_card(1)?;
+                } else if col_count > 0 && self.kanban_col_index < col_count - 1 {
+                    self.kanban_col_index += 1;
+                    self.kanban_row_index = 0;
+                }
+            }
+            KeyCode::Char('L') => {
+                self.shift_kanban_card(1)?;
+            }
+            KeyCode::Up | KeyCode::Char('k') => {
+                if self.kanban_row_index > 0 {
+                    self.kanban_row_index -= 1;
+                }
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                let tasks = self.get_kanban_tasks(self.kanban_col_index);
+                if !tasks.is_empty() && self.kanban_row_index < tasks.len() - 1 {
+                    self.kanban_row_index += 1;
+                }
+            }
+            KeyCode::Char('a') => {
+                let mut modal = TaskFormState::for_new_task(self.config.statuses.clone());
+                if let Some(col_status) = self.config.statuses.get(self.kanban_col_index) {
+                    modal.selected_status = col_status.clone();
+                }
+                self.view = AppView::TaskModal(modal);
+            }
+            KeyCode::Char('e') => {
+                let tasks = self.get_kanban_tasks(self.kanban_col_index);
+                if let Some(task) = tasks.get(self.kanban_row_index) {
+                    let modal = TaskFormState::for_edit_task(task, self.config.statuses.clone());
+                    self.view = AppView::TaskModal(modal);
+                }
+            }
+            KeyCode::Char('d') => {
+                let tasks = self.get_kanban_tasks(self.kanban_col_index);
+                if let Some(task) = tasks.get(self.kanban_row_index) {
+                    let modal = ConfirmModalState::new(task.id.clone(), task.title.clone());
+                    self.view = AppView::ConfirmDelete(modal);
+                }
+            }
+            KeyCode::Char(' ') => {
+                let tasks = self.get_kanban_tasks(self.kanban_col_index);
+                if let Some(task) = tasks.get(self.kanban_row_index) {
+                    let task_id = task.id.clone();
+                    self.document.toggle_task(&task_id);
+                    self.save_document()?;
+                    self.status_message = Some("Task-Status umgeschaltet.".to_string());
+                }
+            }
+            _ => {}
+        }
+
+        Ok(())
+    }
+
+    fn shift_kanban_card(&mut self, direction: isize) -> io::Result<()> {
+        let col_count = self.config.statuses.len();
+        if col_count == 0 {
+            return Ok(());
+        }
+
+        let tasks = self.get_kanban_tasks(self.kanban_col_index);
+        let Some(target_task) = tasks.get(self.kanban_row_index) else {
+            return Ok(());
+        };
+        let target_id = target_task.id.clone();
+
+        let new_col = if direction < 0 {
+            if self.kanban_col_index > 0 {
+                self.kanban_col_index - 1
+            } else {
+                return Ok(());
+            }
+        } else if self.kanban_col_index + 1 < col_count {
+            self.kanban_col_index + 1
+        } else {
+            return Ok(());
+        };
+
+        let new_status = self.config.statuses[new_col].clone();
+        if let Some(task_mut) = self.document.find_task_mut(&target_id) {
+            task_mut.status = TaskStatus::new(&new_status);
+            self.save_document()?;
+            self.status_message = Some(format!("Aufgabe verschoben nach '{new_status}'."));
+            self.kanban_col_index = new_col;
+            let dest_len = self.get_kanban_tasks(new_col).len();
+            self.kanban_row_index = dest_len.saturating_sub(1);
+        }
+
+        Ok(())
+    }
+
     pub fn save_document(&mut self) -> io::Result<()> {
         if let Some(path) = &self.tasks_file {
             let serialized = serialize(&self.document);
@@ -571,13 +751,31 @@ impl App {
                 return;
             }
             AppView::TaskList | AppView::TaskModal(_) | AppView::ConfirmDelete(_) => {
-                render_main_view(
-                    &self.document,
-                    self.selected_task_index,
-                    self.tasks_file.as_deref(),
-                    self.status_message.as_deref(),
-                    frame,
-                );
+                match self.active_tab {
+                    MainTab::List => {
+                        render_main_view(
+                            &self.document,
+                            self.selected_task_index,
+                            self.tasks_file.as_deref(),
+                            self.status_message.as_deref(),
+                            frame,
+                        );
+                    }
+                    MainTab::Kanban => {
+                        render_kanban_board(
+                            crate::ui::kanban::KanbanContext {
+                                document: &self.document,
+                                statuses: &self.config.statuses,
+                                completed_status: &self.config.completed_status,
+                                selected_col: self.kanban_col_index,
+                                selected_row: self.kanban_row_index,
+                                tasks_file: self.tasks_file.as_deref(),
+                                status_message: self.status_message.as_deref(),
+                            },
+                            frame,
+                        );
+                    }
+                }
             }
         }
 

@@ -47,6 +47,10 @@
 - 🖥️ **Zweispaltiges TUI-Layout (60/40)**:
   - Links: Scrollbare Aufgabenliste mit interaktiven Checkboxen (`[ ]` / `[✓]`), Status, Tags und Prioritäts-Badges.
   - Rechts: Vollständige Detailansicht inklusive mehrzeiliger Notizen, Abschnitt und Metadaten.
+- 📊 **Kanban-Board-Ansicht**:
+  - Dynamisches Multi-Spalten-Board basierend auf deiner Status-Pipeline.
+  - Nahtloser Wechsel zwischen Liste und Kanban-Board über die Zifferntasten `1` und `2`.
+  - Karten direkt mit `Shift + ←` / `Shift + →` (oder `H` / `L`) zwischen Statusspalten verschieben.
 - 🔄 **Konfigurierbare Status-Workflows**:
   - Unterstützt flexible Workflows: `In Planung` → `Offen` → `In Umsetzung` → `In Test` → `Erledigt`.
   - Beliebig anpassbar in der lokalen Konfigurationsdatei.
@@ -156,19 +160,30 @@ Stelle sicher, dass `~/.local/bin` in deiner `PATH`-Variable enthalten ist.
 
 ## Tastatursteuerung & Shortcuts
 
-### Hauptansicht
+### Hauptansicht (Listen- & Kanban-Modus)
 
 | Taste | Aktion |
 | :--- | :--- |
-| `↑` / `k` | Vorherige Aufgabe auswählen |
-| `↓` / `j` | Nächste Aufgabe auswählen |
+| `1` | Zur **Listen-Ansicht** wechseln |
+| `2` | Zum **Kanban-Board** wechseln |
+| `↑` / `k` | Vorherige Aufgabe / Karte auswählen |
+| `↓` / `j` | Nächste Aufgabe / Karte auswählen |
 | `Space` | Aufgabe abhaken / öffnen (`[ ]` ↔ `[✓]`) |
 | `s` | Status weiterschalten (`In Planung` → `Offen` → `In Umsetzung` ...) |
 | `c` / `o` | **Einstellungen (Settings)** öffnen (Status-Pipeline verwalten) |
-| `a` | **Neue Aufgabe** erstellen (öffnet Formular) |
+| `a` | **Neue Aufgabe** erstellen (im Kanban-Board mit Spalten-Status vorselektiert) |
 | `e` | **Aufgabe bearbeiten** (öffnet Formular) |
 | `d` | **Aufgabe löschen** (öffnet Bestätigungsdialog) |
 | `q` / `Esc` | TaskMage beenden |
+
+### Spezifisch im Kanban-Board (`[2]`)
+
+| Taste | Aktion |
+| :--- | :--- |
+| `←` / `h` | Zur linken Status-Spalte wechseln |
+| `→` / `l` | Zur rechten Status-Spalte wechseln |
+| `Shift + ←` / `H` | Ausgewählte Karte in die **vorherige Spalte verschieben** |
+| `Shift + →` / `L` | Ausgewählte Karte in die **nächste Spalte verschieben** |
 
 ### Im Einstellungsbereich (Settings `[c]`)
 

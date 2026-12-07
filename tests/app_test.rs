@@ -1,7 +1,7 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use taskmage::App;
-use taskmage::app::AppView;
+use taskmage::app::{AppView, MainTab};
 use taskmage::domain::Priority;
 use taskmage::ui::confirm_modal::ConfirmFocus;
 use taskmage::ui::task_modal::TaskFormFocus;
@@ -277,4 +277,67 @@ fn test_app_settings_view_and_modify_statuses() {
     let config_content = fs::read_to_string(&config_file).unwrap();
     assert!(config_content.contains("In Review"));
     assert!(config_content.contains("completed_status = \"In Review\""));
+}
+
+#[test]
+fn test_app_kanban_board_tab_navigation_and_card_shift() {
+    let dir = tempdir().unwrap();
+    let dir_path = dir.path().to_path_buf();
+
+    let file_path = dir_path.join("tasks.md");
+    fs::write(
+        &file_path,
+        "- [ ] Item A @status(\"In Planung\") <!-- id: a-1 -->\n- [ ] Item B @status(\"In Umsetzung\") <!-- id: b-1 -->\n",
+    )
+    .unwrap();
+
+    let mut app = App::new(Some("tasks.md"), dir_path).unwrap();
+    assert_eq!(app.active_tab, MainTab::List);
+
+    // 1. Switch to Kanban tab with '2'
+    app.handle_key(key(KeyCode::Char('2'))).unwrap();
+    assert_eq!(app.active_tab, MainTab::Kanban);
+    assert_eq!(app.kanban_col_index, 0);
+
+    // Column 0 is "In Planung", contains "Item A"
+    let col0_tasks = app.get_kanban_tasks(0);
+    assert_eq!(col0_tasks.len(), 1);
+    assert_eq!(col0_tasks[0].title, "Item A");
+
+    // 2. Shift "Item A" to the next column with 'L'
+    app.handle_key(key(KeyCode::Char('L'))).unwrap();
+
+    // Now in column 1 ("Offen")
+    assert_eq!(app.kanban_col_index, 1);
+    let col1_tasks = app.get_kanban_tasks(1);
+    assert_eq!(col1_tasks.len(), 1);
+    assert_eq!(col1_tasks[0].title, "Item A");
+    assert_eq!(col1_tasks[0].status.as_str(), "Offen");
+
+    // 3. Navigate right to column 2 ("In Umsetzung") with 'l'
+    app.handle_key(key(KeyCode::Char('l'))).unwrap();
+    assert_eq!(app.kanban_col_index, 2);
+    let col2_tasks = app.get_kanban_tasks(2);
+    assert_eq!(col2_tasks.len(), 1);
+    assert_eq!(col2_tasks[0].title, "Item B");
+
+    // 4. Create new task with 'a' from column 2 -> status should preset to "In Umsetzung"
+    app.handle_key(key(KeyCode::Char('a'))).unwrap();
+    assert!(matches!(app.view, AppView::TaskModal(_)));
+
+    if let AppView::TaskModal(ref mut modal) = app.view {
+        assert_eq!(modal.selected_status, "In Umsetzung");
+        modal.title = "Item C".to_string();
+    }
+    // Save new task
+    app.handle_key(key(KeyCode::Enter)).unwrap();
+    assert_eq!(app.active_tab, MainTab::Kanban);
+
+    let col2_tasks_updated = app.get_kanban_tasks(2);
+    assert_eq!(col2_tasks_updated.len(), 2);
+
+    // 5. Switch back to List tab with '1'
+    app.handle_key(key(KeyCode::Char('1'))).unwrap();
+    assert_eq!(app.active_tab, MainTab::List);
+    assert_eq!(app.document.tasks().len(), 3);
 }
