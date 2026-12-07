@@ -111,6 +111,7 @@ source "$HOME/.cargo/env"
 #### Option A: Homebrew Tap (Recommended)
 ```bash
 brew tap thaberkern/tap
+brew trust thaberkern/tap   # One-time confirmation if prompted by Homebrew
 brew install taskmage
 ```
 
