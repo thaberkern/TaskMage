@@ -1,7 +1,7 @@
 # TaskMage Implementation Plan
 
 ## Current Status
-- **Active Phase**: Phase 5 (Open-Source-Dokumentation, Installation & Lizenzierung)
+- **Active Phase**: Phase 6 (Final Verification, Polish & Release Readiness)
 - **Last Updated**: 2026-12-07
 
 ---
@@ -86,19 +86,18 @@
 - [x] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
 - [x] Prompt user for Git commit approval for Phase 4
 
-### Phase 5: Open-Source-Dokumentation, Installation & Lizenzierung
-- [ ] Add dual-licensing files (`LICENSE-MIT` and `LICENSE-APACHE`)
-- [ ] Enrich `Cargo.toml` package metadata (license, repository, description, keywords, categories)
-- [ ] Create comprehensive `README.md` for GitHub:
+### Phase 5: Dokumentation & Installationsanleitungen
+- [x] Enrich `Cargo.toml` package metadata (repository, description)
+- [x] Create comprehensive `README.md` for GitHub:
   - Overview, visual design, and core feature highlights
   - Detailed installation instructions for macOS and Linux (Cargo & source build)
   - Quickstart guide and first-start onboarding explanation
   - CLI usage and options (`--file <path>`)
   - Full keyboard shortcuts reference table
   - Markdown storage format specification (GFM task lists, `@status`, `!priority`, `#tags`, `<!-- id -->`)
-  - Open source license note
-- [ ] Verify build and formatting (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
-- [ ] Prompt user for Git commit approval for Phase 5
+  - Configuration guide for `.taskmage.toml`
+- [x] Verify build and formatting (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
+- [x] Prompt user for Git commit approval for Phase 5
 
 ### Phase 6: Final Verification, Polish & Release Readiness
 - [ ] Run complete test suite and linters across the entire workspace

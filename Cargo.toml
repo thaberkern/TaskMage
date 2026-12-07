@@ -2,13 +2,14 @@
 name = "taskmage"
 version = "0.1.0"
 edition = "2024"
+description = "Modern terminal task and todo manager with Markdown file persistence"
+repository = "https://github.com/thaberkern/TaskMage"
 
 [dependencies]
 ratatui = "0.29"
 crossterm = "0.28"
 serde = { version = "1.0", features = ["derive"] }
 toml = "0.8"
-chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1", features = ["v4"] }
 regex = "1.11"
 clap = { version = "4.5", features = ["derive"] }
