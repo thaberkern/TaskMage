@@ -164,10 +164,26 @@ Stelle sicher, dass `~/.local/bin` in deiner `PATH`-Variable enthalten ist.
 | `↓` / `j` | Nächste Aufgabe auswählen |
 | `Space` | Aufgabe abhaken / öffnen (`[ ]` ↔ `[✓]`) |
 | `s` | Status weiterschalten (`In Planung` → `Offen` → `In Umsetzung` ...) |
+| `c` / `o` | **Einstellungen (Settings)** öffnen (Status-Pipeline verwalten) |
 | `a` | **Neue Aufgabe** erstellen (öffnet Formular) |
 | `e` | **Aufgabe bearbeiten** (öffnet Formular) |
 | `d` | **Aufgabe löschen** (öffnet Bestätigungsdialog) |
 | `q` / `Esc` | TaskMage beenden |
+
+### Im Einstellungsbereich (Settings `[c]`)
+
+| Taste | Aktion |
+| :--- | :--- |
+| `↑` / `k` / `↓` / `j` | Status in der Liste auswählen |
+| `Shift + ↑` / `K` | Ausgewählten Status in der Pipeline nach oben verschieben |
+| `Shift + ↓` / `J` | Ausgewählten Status in der Pipeline nach unten verschieben |
+| `Space` | Als **Abschluss-Status [✓]** festlegen |
+| `a` | Neuen Status hinzufügen |
+| `e` | Ausgewählten Status umbenennen |
+| `d` | Status entfernen (mindestens 2 bleiben erhalten) |
+| `Tab` | Zwischen Liste, [Speichern] und [Zurück] wechseln |
+| `Enter` | Speichern (oder Bearbeiten) |
+| `Esc` / `q` / `c` | Zurück zur Aufgabenliste |
 
 ### In Dialogen / Formularen (Erstellen & Bearbeiten)
 

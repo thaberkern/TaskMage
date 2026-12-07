@@ -3,6 +3,7 @@ use crate::domain::Document;
 use crate::storage::{parse, serialize};
 use crate::ui::confirm_modal::{self, ConfirmFocus, ConfirmModalState};
 use crate::ui::onboarding::{self, OnboardingFocus, OnboardingState};
+use crate::ui::settings::{self, SettingsFocus, SettingsState};
 use crate::ui::task_list::render_main_view;
 use crate::ui::task_modal::{self, TaskFormFocus, TaskFormState};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -17,6 +18,7 @@ pub enum AppView {
     TaskList,
     TaskModal(TaskFormState),
     ConfirmDelete(ConfirmModalState),
+    Settings(SettingsState),
 }
 
 pub struct App {
@@ -69,6 +71,7 @@ impl App {
             AppView::TaskList => self.handle_task_list_key(key),
             AppView::TaskModal(_) => self.handle_task_modal_key(key),
             AppView::ConfirmDelete(_) => self.handle_confirm_delete_key(key),
+            AppView::Settings(_) => self.handle_settings_key(key),
         }
     }
 
@@ -216,6 +219,13 @@ impl App {
                         self.status_message = Some(format!("Status geändert auf: {new_status}"));
                     }
                 }
+            }
+            KeyCode::Char('c') | KeyCode::Char('o') => {
+                let settings = SettingsState::new(
+                    self.config.statuses.clone(),
+                    self.config.completed_status.clone(),
+                );
+                self.view = AppView::Settings(settings);
             }
             _ => {}
         }
@@ -405,6 +415,142 @@ impl App {
         Ok(())
     }
 
+    fn handle_settings_key(&mut self, key: KeyEvent) -> io::Result<()> {
+        let state = match &mut self.view {
+            AppView::Settings(s) => s,
+            _ => return Ok(()),
+        };
+
+        // 1. If sub-dialog is open (Add or Edit status)
+        if state.editing_dialog.is_some() {
+            match key.code {
+                KeyCode::Esc => {
+                    state.cancel_dialog();
+                }
+                KeyCode::Enter => {
+                    state.confirm_dialog();
+                }
+                KeyCode::Char(c) => {
+                    if let Some(dialog) = &mut state.editing_dialog {
+                        dialog.input.push(c);
+                        dialog.error_message = None;
+                    }
+                }
+                KeyCode::Backspace => {
+                    if let Some(dialog) = &mut state.editing_dialog {
+                        dialog.input.pop();
+                        dialog.error_message = None;
+                    }
+                }
+                _ => {}
+            }
+            return Ok(());
+        }
+
+        // 2. Main Settings navigation
+        match key.code {
+            KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('c') | KeyCode::Char('o') => {
+                self.view = AppView::TaskList;
+            }
+            KeyCode::Tab => {
+                state.focus = match state.focus {
+                    SettingsFocus::StatusList => SettingsFocus::SaveButton,
+                    SettingsFocus::SaveButton => SettingsFocus::BackButton,
+                    SettingsFocus::BackButton => SettingsFocus::StatusList,
+                };
+            }
+            KeyCode::BackTab => {
+                state.focus = match state.focus {
+                    SettingsFocus::StatusList => SettingsFocus::BackButton,
+                    SettingsFocus::SaveButton => SettingsFocus::StatusList,
+                    SettingsFocus::BackButton => SettingsFocus::SaveButton,
+                };
+            }
+            KeyCode::Up | KeyCode::Char('k') => {
+                if state.focus == SettingsFocus::StatusList {
+                    if key.modifiers.contains(KeyModifiers::SHIFT) || key.code == KeyCode::Char('K')
+                    {
+                        state.move_selected_up();
+                    } else if state.selected_index > 0 {
+                        state.selected_index -= 1;
+                    }
+                }
+            }
+            KeyCode::Char('K') => {
+                if state.focus == SettingsFocus::StatusList {
+                    state.move_selected_up();
+                }
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                if state.focus == SettingsFocus::StatusList {
+                    if key.modifiers.contains(KeyModifiers::SHIFT) || key.code == KeyCode::Char('J')
+                    {
+                        state.move_selected_down();
+                    } else if !state.statuses.is_empty()
+                        && state.selected_index < state.statuses.len() - 1
+                    {
+                        state.selected_index += 1;
+                    }
+                }
+            }
+            KeyCode::Char('J') => {
+                if state.focus == SettingsFocus::StatusList {
+                    state.move_selected_down();
+                }
+            }
+            KeyCode::Char('a') => {
+                state.open_add_dialog();
+            }
+            KeyCode::Char('e') => {
+                state.open_edit_dialog();
+            }
+            KeyCode::Char('d') => {
+                state.remove_selected();
+            }
+            KeyCode::Char(' ') => match state.focus {
+                SettingsFocus::StatusList => {
+                    state.set_selected_as_completed();
+                }
+                SettingsFocus::SaveButton => {
+                    self.save_settings()?;
+                }
+                SettingsFocus::BackButton => {
+                    self.view = AppView::TaskList;
+                }
+            },
+            KeyCode::Enter => match state.focus {
+                SettingsFocus::StatusList => {
+                    state.open_edit_dialog();
+                }
+                SettingsFocus::SaveButton => {
+                    self.save_settings()?;
+                }
+                SettingsFocus::BackButton => {
+                    self.view = AppView::TaskList;
+                }
+            },
+            _ => {}
+        }
+
+        Ok(())
+    }
+
+    fn save_settings(&mut self) -> io::Result<()> {
+        let (statuses, completed) = match &self.view {
+            AppView::Settings(s) => (s.statuses.clone(), s.completed_status.clone()),
+            _ => return Ok(()),
+        };
+
+        self.config.statuses = statuses;
+        self.config.completed_status = completed;
+        self.config.save_to_dir(&self.working_dir)?;
+
+        self.status_message = Some("Einstellungen gespeichert.".to_string());
+        self.view = AppView::TaskList;
+
+        Ok(())
+    }
+
     pub fn save_document(&mut self) -> io::Result<()> {
         if let Some(path) = &self.tasks_file {
             let serialized = serialize(&self.document);
@@ -414,10 +560,14 @@ impl App {
     }
 
     pub fn render(&self, frame: &mut Frame) {
-        // Base view: TaskList or Onboarding
+        // Base view: TaskList, Onboarding or Settings
         match &self.view {
             AppView::Onboarding(state) => {
                 onboarding::render(state, frame);
+                return;
+            }
+            AppView::Settings(state) => {
+                settings::render(state, frame);
                 return;
             }
             AppView::TaskList | AppView::TaskModal(_) | AppView::ConfirmDelete(_) => {

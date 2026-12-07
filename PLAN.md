@@ -1,7 +1,7 @@
 # TaskMage Implementation Plan
 
 ## Current Status
-- **Active Phase**: Phase 6 Completed (Project Fully Implemented & Verified)
+- **Active Phase**: Phase 7 (Interactive Settings View & Status Management)
 - **Last Updated**: 2026-12-07
 
 ---
@@ -103,3 +103,19 @@
 - [x] Run complete test suite and linters across the entire workspace (`cargo fmt`, `clippy`, `test`, `build --release`)
 - [x] Validate end-to-end user workflows
 - [x] Prompt user for final Git commit
+
+### Phase 7: Interaktiver Settings-Bereich (Status- & Konfigurations-Management)
+- [x] Implement `SettingsState` and UI rendering in `src/ui/settings.rs`:
+  - List of workflow statuses with completion marker `[✓]`
+  - Quick action keys: `[a]` Add, `[e]` Rename, `[d]` Delete, `[K/J]` Move up/down, `[Space]` Mark as completed
+  - Sub-dialog for entering/editing status names
+  - Action buttons: `[ Speichern ]` and `[ Zurück ]`
+- [x] Connect `AppView::Settings` in `src/app.rs`:
+  - Key `c` or `o` in main view opens Settings
+  - Full keyboard control and validation
+  - Save writes updated statuses to `.taskmage.toml` and updates active app config
+- [x] Display application version in header title across UI views
+- [x] Add integration tests in `tests/app_test.rs`
+- [x] Update `README.md` and `ARCHITECTURE.md`
+- [x] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
+- [x] Prompt user for Git commit approval for Phase 7

@@ -68,7 +68,7 @@ pub fn render(state: &OnboardingState, frame: &mut Frame) {
     let main_block = Block::default()
         .title(Line::from(vec![
             Span::styled(
-                " ✨ TaskMage ",
+                format!(" ✨ TaskMage v{} ", env!("CARGO_PKG_VERSION")),
                 Style::default()
                     .fg(Color::Cyan)
                     .add_modifier(Modifier::BOLD),

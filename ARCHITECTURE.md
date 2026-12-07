@@ -79,20 +79,27 @@ The codebase follows a modular clean-architecture design:
 
 ### ADR-005: Interactive UI Components & Navigation
 - **Decision**: Provide visual, modern TUI elements:
+  - **Version in Title**: Header bars consistently display the application version (e.g. `🔮 TaskMage v0.1.0`).
   - **Main View Layout**: Two-pane split: 60% Task list (left) and 40% Task details (right).
   - **Checkboxes**: Visual toggles (`[ ]` / `[✓]`) with Spacebar toggle and immediate auto-save.
   - **Color Highlights**: Priority badges (Red for `!high`, Yellow for `!medium`, Blue for `!low`, DarkGray for `None`), Magenta for `#tags`, Cyan for UI framing.
   - **Task Detail View**: Right pane renders full task details: Title, Status, Priority, Tags, Section, ID, and complete multiline notes.
+  - **Interactive Settings Area (`AppView::Settings`)**:
+    - Dedicated full-screen settings interface accessed via `c` or `o`.
+    - Visual management of the workflow status pipeline: add (`a`), rename (`e`), delete (`d`), reorder up/down (`K`/`J` or `Shift+Up`/`Shift+Down`), and set completion status (`Space`).
+    - Immediate persistence to `.taskmage.toml`.
   - **Modals & Forms**:
     - **Task Add/Edit Modal**: Floating popup with text fields for Title, Tags, Section, multiline Notes; horizontal badge/pill selector for Priority (`[ None ] [ Low ] [ Medium ] [ High ]`); and interactive action buttons (`[ Speichern ]`, `[ Abbrechen ]`).
     - **Delete Confirmation Modal**: Safety prompt before removing a task.
   - **Navigation & Shortcuts**:
     - Arrow keys (`↑`/`↓` or `k`/`j`): List navigation.
-    - `Space`: Checkbox toggle.
-    - `a`: Add new task.
-    - `e`: Edit selected task.
-    - `d`: Delete selected task.
+    - `Space`: Checkbox toggle (or select completed status in settings).
+    - `s`: Cycle task status through the configured workflow steps.
+    - `c` / `o`: Open / close Settings area.
+    - `a`: Add new task (or new status in settings).
+    - `e`: Edit selected task (or rename status in settings).
+    - `d`: Delete selected task (or remove status in settings).
     - `Tab` / `Shift-Tab`: Move focus between form fields and buttons.
     - `Enter`: Submit form or confirm action.
-    - `Esc` / `q`: Close modal or quit application.
+    - `Esc` / `q`: Close modal / settings or quit application.
 - **Status**: Accepted.

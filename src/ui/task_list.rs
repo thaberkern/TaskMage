@@ -33,7 +33,7 @@ pub fn render_main_view(
 
     let header = Paragraph::new(Line::from(vec![
         Span::styled(
-            " 🔮 TaskMage ",
+            format!(" 🔮 TaskMage v{} ", env!("CARGO_PKG_VERSION")),
             Style::default()
                 .fg(Color::Cyan)
                 .add_modifier(Modifier::BOLD),
@@ -65,8 +65,7 @@ pub fn render_main_view(
     render_detail_pane(selected_task, body_chunks[1], frame);
 
     // 3. Footer / Shortcuts
-    let default_shortcuts =
-        "[a] Neu  [e] Bearbeiten  [d] Löschen  [Space] Abhaken  [↑/↓/k/j] Navigieren  [q] Beenden";
+    let default_shortcuts = "[a] Neu  [e] Bearbeiten  [d] Löschen  [Space] Abhaken  [s] Status  [c] Settings  [↑/↓] Navigieren  [q] Beenden";
     let status_text = status_message.unwrap_or(default_shortcuts);
 
     let footer = Paragraph::new(Line::from(vec![
