@@ -10,28 +10,9 @@ permissions:
   contents: write
 
 jobs:
-  build-release:
-    name: Build (${{ matrix.target }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # macOS Apple Silicon (M1/M2/M3/M4)
-          - os: macos-14
-            target: aarch64-apple-darwin
-            artifact_name: taskmage-aarch64-apple-darwin.tar.gz
-
-          # macOS Intel
-          - os: macos-13
-            target: x86_64-apple-darwin
-            artifact_name: taskmage-x86_64-apple-darwin.tar.gz
-
-          # Linux x86_64
-          - os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-            artifact_name: taskmage-x86_64-unknown-linux-gnu.tar.gz
-
+  build-macos:
+    name: Build macOS (Universal, arm64, x86_64)
+    runs-on: macos-13
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -39,29 +20,73 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
 
-      - name: Build release binary
-        run: cargo build --release --target ${{ matrix.target }}
-
-      - name: Package release archive
-        shell: bash
+      - name: Build macOS binaries
         run: |
-          mkdir -p staging
-          cp target/${{ matrix.target }}/release/taskmage staging/
-          cp README.md LICENSE-MIT staging/ 2>/dev/null || true
-          cd staging
-          tar -czvf ../${{ matrix.artifact_name }} *
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
 
-      - name: Upload artifact
+      - name: Package Apple Silicon (aarch64)
+        run: |
+          mkdir -p staging-arm64
+          cp target/aarch64-apple-darwin/release/taskmage staging-arm64/
+          cp README.md LICENSE-MIT staging-arm64/ 2>/dev/null || true
+          tar -czvf taskmage-aarch64-apple-darwin.tar.gz -C staging-arm64 .
+
+      - name: Package Intel (x86_64)
+        run: |
+          mkdir -p staging-x86
+          cp target/x86_64-apple-darwin/release/taskmage staging-x86/
+          cp README.md LICENSE-MIT staging-x86/ 2>/dev/null || true
+          tar -czvf taskmage-x86_64-apple-darwin.tar.gz -C staging-x86 .
+
+      - name: Create Universal macOS Binary (runs on both Apple Silicon & Intel)
+        run: |
+          mkdir -p staging-universal
+          lipo -create -output staging-universal/taskmage \
+            target/aarch64-apple-darwin/release/taskmage \
+            target/x86_64-apple-darwin/release/taskmage
+          cp README.md LICENSE-MIT staging-universal/ 2>/dev/null || true
+          tar -czvf taskmage-universal-apple-darwin.tar.gz -C staging-universal .
+
+      - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact_name }}
-          path: ${{ matrix.artifact_name }}
+          name: macos-binaries
+          path: "*.tar.gz"
+
+  build-linux:
+    name: Build Linux (x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+
+      - name: Build Linux binary
+        run: cargo build --release --target x86_64-unknown-linux-gnu
+
+      - name: Package Linux archive
+        run: |
+          mkdir -p staging-linux
+          cp target/x86_64-unknown-linux-gnu/release/taskmage staging-linux/
+          cp README.md LICENSE-MIT staging-linux/ 2>/dev/null || true
+          tar -czvf taskmage-x86_64-unknown-linux-gnu.tar.gz -C staging-linux .
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-binaries
+          path: taskmage-x86_64-unknown-linux-gnu.tar.gz
 
   publish-release:
     name: Publish GitHub Release
-    needs: build-release
+    needs: [build-macos, build-linux]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -76,7 +101,7 @@ jobs:
       - name: Generate SHA256 checksums
         run: |
           cd artifacts
-          sha256sum * > SHA256SUMS.txt
+          sha256sum *.tar.gz > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Create or update GitHub Release
