@@ -54,6 +54,12 @@
   - Dynamic multi-column board built directly from your configured status pipeline.
   - Seamless tab switching between List view and Kanban board with keys `1` and `2`.
   - Shift cards instantly between status columns using `Shift + ←` / `Shift + →` (or `H` / `L`) with immediate auto-save.
+- 🎯 **Deterministic Three-Tier Task Sorting**:
+  - **1st Criterion**: Status (all open tasks first, completed tasks at the bottom).
+  - **2nd Criterion**: Priority (`High` > `Medium` > `Low` > `None`).
+  - **3rd Criterion**: Due date (earliest due dates first, tasks without deadlines at the end of their priority group).
+- 📅 **Due Dates & Deadlines**:
+  - Optional `@due(YYYY-MM-DD)` attribute with visual `📅 YYYY-MM-DD` badges in the list view and Kanban cards.
 - 🔄 **Customizable Workflow Statuses**:
   - Supports custom pipelines: `In Planung` → `Offen` → `In Umsetzung` → `In Test` → `Erledigt` (or `Planned` → `To Do` → `In Progress` → `In Review` → `Done`).
   - Fully reorderable and editable in the interactive Settings screen or `.taskmage.toml`.
@@ -254,13 +260,14 @@ TaskMage stores tasks natively using standard GitHub-Flavored Markdown:
 # Aufgaben
 
 ## Backlog
-- [ ] Implement TUI layout @status("In Umsetzung") #ui #design !high <!-- id: t-1 -->
+- [ ] Implement TUI layout @due(2026-12-31) @status("In Umsetzung") #ui #design !high <!-- id: t-1 -->
   Multi-line notes and descriptions are stored here.
   Any indented text is preserved as detailed notes.
 - [x] Complete project scaffolding @status("Erledigt") <!-- id: t-2 -->
 ```
 
 - **Checkbox**: `- [ ]` (open) or `- [x]` (completed).
+- **Due Date Attribute**: `@due(YYYY-MM-DD)` defines task deadlines and acts as the 3rd sorting criterion.
 - **Status Attribute**: `@status("Status-Name")` tracks custom workflow stages.
 - **Tags**: `#tag-name` embedded inline in the task line.
 - **Priority**: `!high`, `!medium`, or `!low` (defaults to none if omitted).

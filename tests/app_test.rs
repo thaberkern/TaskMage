@@ -94,6 +94,7 @@ fn test_app_add_and_edit_task_modal() {
     // Type title: "Build feature"
     if let AppView::TaskModal(ref mut form) = app.view {
         form.title = "Build feature".to_string();
+        form.due_date = "2026-12-31".to_string();
         form.priority = Priority::High;
         form.tags_input = "#core #tui".to_string();
         form.selected_status = "In Umsetzung".to_string();
@@ -109,6 +110,7 @@ fn test_app_add_and_edit_task_modal() {
     assert_eq!(created.title, "Build feature");
     assert_eq!(created.priority, Priority::High);
     assert_eq!(created.status.as_str(), "In Umsetzung");
+    assert_eq!(created.due_date.as_deref(), Some("2026-12-31"));
     assert_eq!(created.tags, vec!["core", "tui"]);
 
     // 2. Press 'e' to edit the task
@@ -118,6 +120,7 @@ fn test_app_add_and_edit_task_modal() {
     if let AppView::TaskModal(ref mut form) = app.view {
         assert_eq!(form.title, "Build feature");
         form.title = "Build feature v2".to_string();
+        form.due_date = "2027-01-15".to_string();
         form.priority = Priority::Medium;
         form.selected_status = "In Test".to_string();
         form.focus = TaskFormFocus::SaveButton;
@@ -132,11 +135,13 @@ fn test_app_add_and_edit_task_modal() {
     assert_eq!(updated.title, "Build feature v2");
     assert_eq!(updated.priority, Priority::Medium);
     assert_eq!(updated.status.as_str(), "In Test");
+    assert_eq!(updated.due_date.as_deref(), Some("2027-01-15"));
 
     // Verify written to disk
     let disk = fs::read_to_string(&file_path).unwrap();
     assert!(disk.contains("Build feature v2"));
     assert!(disk.contains("@status(\"In Test\")"));
+    assert!(disk.contains("@due(2027-01-15)"));
 }
 
 #[test]

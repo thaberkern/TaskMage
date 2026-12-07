@@ -147,6 +147,7 @@ pub struct Task {
     pub status: TaskStatus,
     pub priority: Priority,
     pub tags: Vec<String>,
+    pub due_date: Option<String>,
     pub notes: String,
     pub section: Option<String>,
 }
@@ -159,6 +160,7 @@ impl Task {
             status: TaskStatus::open(),
             priority: Priority::None,
             tags: Vec::new(),
+            due_date: None,
             notes: String::new(),
             section: Option::None,
         }
@@ -184,6 +186,16 @@ impl Task {
         self
     }
 
+    pub fn with_due_date(mut self, due_date: impl Into<String>) -> Self {
+        let val = due_date.into();
+        self.due_date = if val.trim().is_empty() {
+            None
+        } else {
+            Some(val.trim().to_string())
+        };
+        self
+    }
+
     pub fn with_notes(mut self, notes: impl Into<String>) -> Self {
         self.notes = notes.into();
         self
@@ -200,5 +212,18 @@ impl Task {
 
     pub fn cycle_status(&mut self, statuses: &[String]) {
         self.status.cycle(statuses);
+    }
+
+    /// Sort key based on:
+    /// 1. Status (Open tasks first, completed tasks last)
+    /// 2. Priority (High > Medium > Low > None)
+    /// 3. Due Date (Earliest first, tasks without date last)
+    pub fn sort_key(&self) -> (bool, std::cmp::Reverse<Priority>, bool, Option<&str>) {
+        (
+            self.status.is_done(),
+            std::cmp::Reverse(self.priority),
+            self.due_date.is_none(),
+            self.due_date.as_deref(),
+        )
     }
 }

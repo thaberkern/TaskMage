@@ -33,6 +33,16 @@ impl Document {
             .collect()
     }
 
+    /// Returns all tasks sorted by:
+    /// 1. Status (Open tasks first, completed tasks last)
+    /// 2. Priority (High > Medium > Low > None)
+    /// 3. Due Date (Earliest first, tasks without date last)
+    pub fn sorted_tasks(&self) -> Vec<&Task> {
+        let mut tasks = self.tasks();
+        tasks.sort_by_key(|t| t.sort_key());
+        tasks
+    }
+
     pub fn tasks_mut(&mut self) -> Vec<&mut Task> {
         self.items
             .iter_mut()

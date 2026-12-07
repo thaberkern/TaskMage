@@ -187,6 +187,13 @@ impl Messages {
         }
     }
 
+    pub fn label_due_date(&self) -> &'static str {
+        match self.lang {
+            Language::De => "Fälligkeit: ",
+            Language::En => "Due Date:   ",
+        }
+    }
+
     pub fn label_tags(&self) -> &'static str {
         match self.lang {
             Language::De => "Tags:       ",
@@ -394,6 +401,13 @@ impl Messages {
         match self.lang {
             Language::De => "Titel (erforderlich)",
             Language::En => "Title (required)",
+        }
+    }
+
+    pub fn field_due_date(&self) -> &'static str {
+        match self.lang {
+            Language::De => "Fälligkeit (YYYY-MM-DD, optional)",
+            Language::En => "Due Date (YYYY-MM-DD, optional)",
         }
     }
 

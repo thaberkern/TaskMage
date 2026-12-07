@@ -14,6 +14,10 @@ static STATUS_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"@status\((?:"([^"]+)"|'([^']+)'|([^\s\)]+))\)"#).expect("invalid status regex")
 });
 
+static DUE_DATE_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"@due\((?:"([^"]+)"|'([^']+)'|([^\s\)]+))\)"#).expect("invalid due date regex")
+});
+
 static PRIORITY_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?:^|\s)!(high|medium|med|low)\b").expect("invalid priority regex")
 });
@@ -82,13 +86,27 @@ pub fn parse(input: &str) -> Document {
                 TaskStatus::open()
             };
 
-            // Extract ID
-            let mut id = String::new();
-            let without_id = if let Some(id_caps) = ID_RE.captures(&without_status) {
-                id = id_caps[1].trim().to_string();
-                ID_RE.replace_all(&without_status, "").to_string()
+            // Extract Due Date
+            let mut due_date = None;
+            let without_due = if let Some(due_caps) = DUE_DATE_RE.captures(&without_status) {
+                let val = due_caps
+                    .get(1)
+                    .or_else(|| due_caps.get(2))
+                    .or_else(|| due_caps.get(3))
+                    .map(|m| m.as_str().to_string());
+                due_date = val;
+                DUE_DATE_RE.replace_all(&without_status, "").to_string()
             } else {
                 without_status
+            };
+
+            // Extract ID
+            let mut id = String::new();
+            let without_id = if let Some(id_caps) = ID_RE.captures(&without_due) {
+                id = id_caps[1].trim().to_string();
+                ID_RE.replace_all(&without_due, "").to_string()
+            } else {
+                without_due
             };
 
             // Extract Priority
@@ -136,6 +154,7 @@ pub fn parse(input: &str) -> Document {
                 status,
                 priority,
                 tags,
+                due_date,
                 notes,
                 section: current_section.clone(),
             };
@@ -172,6 +191,10 @@ pub fn serialize(doc: &Document) -> String {
                     && task.status.as_str() != TaskStatus::DONE
                 {
                     line.push_str(&format!(" @status(\"{}\")", task.status.as_str()));
+                }
+
+                if let Some(due) = &task.due_date {
+                    line.push_str(&format!(" @due({due})"));
                 }
 
                 for tag in &task.tags {

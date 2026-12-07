@@ -149,7 +149,7 @@ fn render_columns(
         let is_col_focused = col_idx == selected_col;
 
         // Filter tasks that belong to this column
-        let col_tasks: Vec<&Task> = all_tasks
+        let mut col_tasks: Vec<&Task> = all_tasks
             .iter()
             .filter(|t| {
                 if t.status.as_str().eq_ignore_ascii_case(status_name) {
@@ -171,6 +171,8 @@ fn render_columns(
             })
             .copied()
             .collect();
+
+        col_tasks.sort_by_key(|t| t.sort_key());
 
         let border_color = if is_col_focused {
             Color::Yellow
@@ -233,8 +235,15 @@ fn render_columns(
                     Span::styled(&task.title, card_title_style),
                 ]);
 
-                // Line 2: Tags & Priority
+                // Line 2: Due date, Tags & Priority
                 let mut meta_spans = Vec::new();
+                if let Some(due) = &task.due_date {
+                    meta_spans.push(Span::styled(
+                        format!("📅 {due} "),
+                        Style::default().fg(Color::Yellow),
+                    ));
+                }
+
                 for tag in &task.tags {
                     meta_spans.push(Span::styled(
                         format!("#{tag} "),

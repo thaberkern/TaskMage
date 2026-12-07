@@ -152,3 +152,48 @@ fn test_parse_and_serialize_custom_status() {
     let t2 = doc2.find_task("t-99").unwrap();
     assert_eq!(t2.status.as_str(), "In Umsetzung");
 }
+
+#[test]
+fn test_parse_and_serialize_due_date() {
+    let md = "- [ ] Urgent fix @due(2026-12-31) !high <!-- id: t-due -->\n";
+    let doc = parse(md);
+
+    let t = doc.find_task("t-due").expect("task t-due not found");
+    assert_eq!(t.title, "Urgent fix");
+    assert_eq!(t.due_date.as_deref(), Some("2026-12-31"));
+
+    let serialized = serialize(&doc);
+    assert!(serialized.contains("@due(2026-12-31)"));
+
+    let doc2 = parse(&serialized);
+    let t2 = doc2.find_task("t-due").unwrap();
+    assert_eq!(t2.due_date.as_deref(), Some("2026-12-31"));
+}
+
+#[test]
+fn test_three_tier_sorting_order() {
+    let md = r#"
+- [ ] Task Open Low with Date @due(2026-12-05) !low <!-- id: t-low-due -->
+- [x] Task Done High with Date @due(2026-12-01) !high <!-- id: t-done-high -->
+- [ ] Task Open High Late Date @due(2026-12-15) !high <!-- id: t-high-late -->
+- [ ] Task Open High No Date !high <!-- id: t-high-nodate -->
+- [ ] Task Open High Early Date @due(2026-12-01) !high <!-- id: t-high-early -->
+- [ ] Task Open Med No Date !medium <!-- id: t-med-nodate -->
+"#;
+
+    let doc = parse(md);
+    let sorted = doc.sorted_tasks();
+    let sorted_ids: Vec<&str> = sorted.iter().map(|t| t.id.as_str()).collect();
+
+    assert_eq!(
+        sorted_ids,
+        vec![
+            "t-high-early",  // 1. Open, High, earliest date (2026-12-01)
+            "t-high-late",   // 2. Open, High, later date (2026-12-15)
+            "t-high-nodate", // 3. Open, High, no date
+            "t-med-nodate",  // 4. Open, Medium, no date
+            "t-low-due",     // 5. Open, Low, with date (2026-12-05)
+            "t-done-high",   // 6. Done (at the bottom despite High priority)
+        ]
+    );
+}

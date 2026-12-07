@@ -77,7 +77,7 @@ pub fn render_main_view(
         .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
         .split(chunks[1]);
 
-    let tasks = document.tasks();
+    let tasks = document.sorted_tasks();
     let selected_task = tasks.get(selected_index).copied();
 
     // Render Pane 1 (Task List)
@@ -163,6 +163,14 @@ fn render_list_pane(
                 spans.push(Span::styled(
                     format!("[{}]", task.status.as_str()),
                     Style::default().fg(Color::Cyan),
+                ));
+            }
+
+            if let Some(due) = &task.due_date {
+                spans.push(Span::raw(" "));
+                spans.push(Span::styled(
+                    format!("📅 {due}"),
+                    Style::default().fg(Color::Yellow),
                 ));
             }
 
@@ -275,6 +283,7 @@ fn render_detail_pane(task: Option<&Task>, messages: &Messages, area: Rect, fram
     };
 
     let section_str = t.section.as_deref().unwrap_or("—");
+    let due_str = t.due_date.as_deref().unwrap_or("—");
     let id_str = if t.id.is_empty() { "—" } else { &t.id };
 
     let mut lines = vec![
@@ -294,6 +303,10 @@ fn render_detail_pane(task: Option<&Task>, messages: &Messages, area: Rect, fram
         Line::from(vec![
             Span::styled(messages.label_priority(), Style::default().fg(Color::Cyan)),
             Span::styled(pri_str, Style::default().fg(pri_color)),
+        ]),
+        Line::from(vec![
+            Span::styled(messages.label_due_date(), Style::default().fg(Color::Cyan)),
+            Span::styled(due_str, Style::default().fg(Color::Yellow)),
         ]),
         Line::from(vec![
             Span::styled(messages.label_tags(), Style::default().fg(Color::Cyan)),

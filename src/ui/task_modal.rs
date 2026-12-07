@@ -11,6 +11,7 @@ use ratatui::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TaskFormFocus {
     Title,
+    DueDate,
     Tags,
     Status,
     Priority,
@@ -23,7 +24,8 @@ pub enum TaskFormFocus {
 impl TaskFormFocus {
     pub fn next(self) -> Self {
         match self {
-            Self::Title => Self::Tags,
+            Self::Title => Self::DueDate,
+            Self::DueDate => Self::Tags,
             Self::Tags => Self::Status,
             Self::Status => Self::Priority,
             Self::Priority => Self::Section,
@@ -37,7 +39,8 @@ impl TaskFormFocus {
     pub fn prev(self) -> Self {
         match self {
             Self::Title => Self::CancelButton,
-            Self::Tags => Self::Title,
+            Self::DueDate => Self::Title,
+            Self::Tags => Self::DueDate,
             Self::Status => Self::Tags,
             Self::Priority => Self::Status,
             Self::Section => Self::Priority,
@@ -54,6 +57,7 @@ pub struct TaskFormState {
     pub selected_status: String,
     pub available_statuses: Vec<String>,
     pub title: String,
+    pub due_date: String,
     pub tags_input: String,
     pub priority: Priority,
     pub section: String,
@@ -75,6 +79,7 @@ impl TaskFormState {
             selected_status: initial_status,
             available_statuses: statuses,
             title: String::new(),
+            due_date: String::new(),
             tags_input: String::new(),
             priority: Priority::None,
             section: String::new(),
@@ -103,6 +108,7 @@ impl TaskFormState {
             selected_status: task.status.to_string(),
             available_statuses: statuses,
             title: task.title.clone(),
+            due_date: task.due_date.clone().unwrap_or_default(),
             tags_input: tags_str,
             priority: task.priority,
             section: task.section.clone().unwrap_or_default(),
@@ -124,6 +130,7 @@ impl TaskFormState {
             .with_status(TaskStatus::new(&self.selected_status))
             .with_priority(self.priority)
             .with_tags(clean_tags)
+            .with_due_date(&self.due_date)
             .with_notes(&self.notes);
 
         if let Some(id) = &self.task_id {
@@ -190,7 +197,7 @@ pub fn render(state: &TaskFormState, messages: &Messages, frame: &mut Frame) {
     let area = frame.area();
 
     let popup_width = 76.min(area.width.saturating_sub(4));
-    let popup_height = 26.min(area.height.saturating_sub(2));
+    let popup_height = 28.min(area.height.saturating_sub(2));
 
     let x = (area.width.saturating_sub(popup_width)) / 2;
     let y = (area.height.saturating_sub(popup_height)) / 2;
@@ -222,6 +229,7 @@ pub fn render(state: &TaskFormState, messages: &Messages, frame: &mut Frame) {
         .margin(1)
         .constraints([
             Constraint::Length(3), // Title
+            Constraint::Length(3), // Due Date
             Constraint::Length(3), // Tags
             Constraint::Length(3), // Status pills
             Constraint::Length(3), // Priority pills
@@ -241,59 +249,68 @@ pub fn render(state: &TaskFormState, messages: &Messages, frame: &mut Frame) {
         frame,
     );
 
-    // 2. Tags
+    // 2. Due Date
     render_input_field(
-        messages.field_tags(),
-        &state.tags_input,
-        state.focus == TaskFormFocus::Tags,
+        messages.field_due_date(),
+        &state.due_date,
+        state.focus == TaskFormFocus::DueDate,
         inner_chunks[1],
         frame,
     );
 
-    // 3. Status Pills
+    // 3. Tags
+    render_input_field(
+        messages.field_tags(),
+        &state.tags_input,
+        state.focus == TaskFormFocus::Tags,
+        inner_chunks[2],
+        frame,
+    );
+
+    // 4. Status Pills
     render_status_pills(
         messages.field_status(),
         &state.selected_status,
         &state.available_statuses,
         state.focus == TaskFormFocus::Status,
-        inner_chunks[2],
-        frame,
-    );
-
-    // 4. Priority Pills
-    render_priority_pills(
-        messages.field_priority(),
-        state.priority,
-        state.focus == TaskFormFocus::Priority,
         inner_chunks[3],
         frame,
     );
 
-    // 5. Section
-    render_input_field(
-        messages.field_section(),
-        &state.section,
-        state.focus == TaskFormFocus::Section,
+    // 5. Priority Pills
+    render_priority_pills(
+        messages.field_priority(),
+        state.priority,
+        state.focus == TaskFormFocus::Priority,
         inner_chunks[4],
         frame,
     );
 
-    // 6. Notes
+    // 6. Section
     render_input_field(
-        messages.field_notes(),
-        &state.notes,
-        state.focus == TaskFormFocus::Notes,
+        messages.field_section(),
+        &state.section,
+        state.focus == TaskFormFocus::Section,
         inner_chunks[5],
         frame,
     );
 
-    // 7. Error line / Hints
+    // 7. Notes
+    render_input_field(
+        messages.field_notes(),
+        &state.notes,
+        state.focus == TaskFormFocus::Notes,
+        inner_chunks[6],
+        frame,
+    );
+
+    // 8. Error line / Hints
     if let Some(err) = &state.error_message {
         let err_p = Paragraph::new(Line::from(Span::styled(
             err,
             Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
         )));
-        frame.render_widget(err_p, inner_chunks[6]);
+        frame.render_widget(err_p, inner_chunks[7]);
     } else {
         let hint_p = Paragraph::new(Line::from(vec![
             Span::styled("[Tab]", Style::default().fg(Color::Cyan)),
@@ -304,14 +321,14 @@ pub fn render(state: &TaskFormState, messages: &Messages, frame: &mut Frame) {
             Span::styled(" Save", Style::default().fg(Color::DarkGray)),
         ]))
         .alignment(Alignment::Center);
-        frame.render_widget(hint_p, inner_chunks[6]);
+        frame.render_widget(hint_p, inner_chunks[7]);
     }
 
-    // 8. Buttons
+    // 9. Buttons
     let btn_chunks = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
-        .split(inner_chunks[7]);
+        .split(inner_chunks[8]);
 
     let save_style = if state.focus == TaskFormFocus::SaveButton {
         Style::default()

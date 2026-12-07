@@ -218,21 +218,21 @@ impl App {
                 self.view = AppView::TaskModal(modal);
             }
             KeyCode::Char('e') => {
-                let tasks = self.document.tasks();
+                let tasks = self.document.sorted_tasks();
                 if let Some(task) = tasks.get(self.selected_task_index) {
                     let modal = TaskFormState::for_edit_task(task, self.config.statuses.clone());
                     self.view = AppView::TaskModal(modal);
                 }
             }
             KeyCode::Char('d') => {
-                let tasks = self.document.tasks();
+                let tasks = self.document.sorted_tasks();
                 if let Some(task) = tasks.get(self.selected_task_index) {
                     let modal = ConfirmModalState::new(task.id.clone(), task.title.clone());
                     self.view = AppView::ConfirmDelete(modal);
                 }
             }
             KeyCode::Char(' ') => {
-                let tasks = self.document.tasks();
+                let tasks = self.document.sorted_tasks();
                 if let Some(task) = tasks.get(self.selected_task_index) {
                     let task_id = task.id.clone();
                     self.document.toggle_task(&task_id);
@@ -241,7 +241,7 @@ impl App {
                 }
             }
             KeyCode::Char('s') => {
-                let tasks = self.document.tasks();
+                let tasks = self.document.sorted_tasks();
                 if let Some(task) = tasks.get(self.selected_task_index) {
                     let task_id = task.id.clone();
                     if let Some(task_mut) = self.document.find_task_mut(&task_id) {
@@ -320,6 +320,9 @@ impl App {
                     state.title.push(c);
                     state.error_message = None;
                 }
+                TaskFormFocus::DueDate => {
+                    state.due_date.push(c);
+                }
                 TaskFormFocus::Tags => {
                     state.tags_input.push(c);
                 }
@@ -354,6 +357,9 @@ impl App {
                 TaskFormFocus::Title => {
                     state.title.pop();
                     state.error_message = None;
+                }
+                TaskFormFocus::DueDate => {
+                    state.due_date.pop();
                 }
                 TaskFormFocus::Tags => {
                     state.tags_input.pop();
@@ -639,7 +645,8 @@ impl App {
             return Vec::new();
         };
 
-        self.document
+        let mut tasks: Vec<&Task> = self
+            .document
             .tasks()
             .into_iter()
             .filter(|t| {
@@ -660,7 +667,10 @@ impl App {
                     false
                 }
             })
-            .collect()
+            .collect();
+
+        tasks.sort_by_key(|t| t.sort_key());
+        tasks
     }
 
     fn handle_kanban_key(&mut self, key: KeyEvent) -> io::Result<()> {
