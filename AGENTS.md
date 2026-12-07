@@ -30,4 +30,4 @@ Run verification steps in this order:
 ## Operational & Sandbox Quirks
 
 - **Interactive TUI in Sandbox**: TUI applications run directly in the terminal via crossterm raw mode. Tests should target non-interactive unit/logic functions; mock or headless backends can be used for UI verification if needed.
-- **Proxy**: Outbound traffic routes through `gateway.docker.internal:3128`. HTTPS Git operations are credential-injected automatically by the proxy; do not configure local Git auth tokens or run `gh auth login`.
+- **Proxy & Git**: Outbound traffic routes through `gateway.docker.internal:3128`. GitHub remote `origin` uses SSH (`git@github.com:thaberkern/TaskMage.git`) via `~/.ssh/id_rsa`.
