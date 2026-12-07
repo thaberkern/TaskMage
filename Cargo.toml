@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 description = "Modern terminal task and todo manager with Markdown file persistence"
 repository = "https://github.com/thaberkern/TaskMage"
+license = "MIT"
 
 [dependencies]
 ratatui = "0.29"

@@ -114,6 +114,14 @@ fn render_list_pane(
                 Span::styled(&task.title, title_style),
             ];
 
+            if task.status.as_str() != "Offen" && task.status.as_str() != "Erledigt" {
+                spans.push(Span::raw(" "));
+                spans.push(Span::styled(
+                    format!("[{}]", task.status.as_str()),
+                    Style::default().fg(Color::Cyan),
+                ));
+            }
+
             for tag in &task.tags {
                 spans.push(Span::raw(" "));
                 spans.push(Span::styled(
@@ -186,21 +194,24 @@ fn render_detail_pane(task: Option<&Task>, area: ratatui::layout::Rect, frame: &
         return;
     };
 
-    let status_span = if t.status.is_done() {
-        Span::styled(
-            "[✓] Erledigt",
-            Style::default()
-                .fg(Color::Green)
-                .add_modifier(Modifier::BOLD),
-        )
+    let check = if t.status.is_done() { "[✓]" } else { "[ ]" };
+    let status_color = if t.status.is_done() {
+        Color::Green
     } else {
-        Span::styled(
-            "[ ] Offen",
-            Style::default()
-                .fg(Color::Yellow)
-                .add_modifier(Modifier::BOLD),
-        )
+        match t.status.as_str().to_lowercase().as_str() {
+            "in umsetzung" | "in progress" => Color::Cyan,
+            "in test" | "testing" => Color::LightMagenta,
+            "in planung" | "planned" => Color::Blue,
+            _ => Color::Yellow,
+        }
     };
+
+    let status_span = Span::styled(
+        format!("{check} {}", t.status.as_str()),
+        Style::default()
+            .fg(status_color)
+            .add_modifier(Modifier::BOLD),
+    );
 
     let (pri_str, pri_color) = match t.priority {
         Priority::High => ("High (!high)", Color::Red),
