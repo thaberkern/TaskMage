@@ -1,0 +1,72 @@
+# TaskMage Implementation Plan
+
+## Current Status
+- **Active Phase**: Phase 1 (Domain Model & Markdown Storage Engine)
+- **Last Updated**: 2026-12-07
+
+---
+
+## Phase Breakdown
+
+### Phase 0: Project Setup, Conventions & Scaffolding
+- [x] Configure persistent Rust toolchain and environment variables (`/etc/sandbox-persistent.sh`)
+- [x] Initialize Git repository on `main` branch
+- [x] Update `AGENTS.md` with TUI architecture and strict workflow conventions
+- [x] Create `ARCHITECTURE.md` with ADRs (Ratatui, Crossterm, Markdown persistence, local config)
+- [x] Create `PLAN.md` for phase tracking
+- [x] Initialize Cargo binary project (`cargo init --bin`)
+- [x] Configure `Cargo.toml` dependencies (`ratatui`, `crossterm`, `serde`, `toml`, `chrono`)
+- [x] Verify clean baseline build (`cargo check`, `cargo fmt --check`, `cargo clippy`)
+- [x] Ask user for Git commit approval for Phase 0
+
+### Phase 1: Domain Model & Markdown Storage Engine
+- [ ] Define domain entities in `src/domain/`:
+  - `Task` struct (id, title, notes, status, priority, tags, created_at, completed_at)
+  - `TaskStatus` enum (`Open`, `Done`)
+  - `Priority` enum (`None`, `Low`, `Medium`, `High`)
+- [ ] Implement Markdown parser & serializer in `src/storage/markdown.rs`:
+  - GFM task list parsing (`- [ ]`, `- [x]`)
+  - Metadata attribute extraction and serialization
+  - Preserving non-task content (headers, commentary) during roundtrips
+- [ ] Write comprehensive unit tests for parser and serializer
+- [ ] Verify with `cargo test` and prompt user for Git commit
+
+### Phase 2: Configuration & First-Start Directory Onboarding
+- [ ] Implement config manager in `src/config/`:
+  - Read/write `.taskmage.toml` in the current working directory
+  - Default configuration (`tasks_file = "TASKS.md"`)
+- [ ] Implement path resolution and validation logic
+- [ ] Write unit tests for configuration loading, defaulting, and saving
+- [ ] Verify with `cargo test` and prompt user for Git commit
+
+### Phase 3: TUI Core, Terminal Lifecycle & State Management
+- [ ] Implement terminal lifecycle in `src/ui/terminal.rs`:
+  - Raw mode initialization, alternate screen buffer, panic hook for terminal restoration
+- [ ] Implement application state machine in `src/app.rs`:
+  - View states: `Onboarding`, `TaskList`, `TaskEditModal`, `ConfirmModal`
+  - Input event handling (keyboard navigation, shortcuts)
+- [ ] Implement interactive First-Start Onboarding screen:
+  - Input prompt for Markdown storage location and filename
+  - Confirmation to initialize file and save `.taskmage.toml`
+- [ ] Verify build and prompt user for Git commit
+
+### Phase 4: Interactive UI Components & Features
+- [ ] Implement main view layout:
+  - Two-pane layout: Task list (left) and Task detail viewer (right)
+  - Status bar showing active file and keyboard shortcuts
+- [ ] Implement interactive Task List widget:
+  - Visual checkboxes (`[ ]` / `[✓]`) with Space toggle
+  - Priority color badges and tags
+  - Scrollable list with arrow key navigation
+- [ ] Implement Task Create / Edit Modal:
+  - Text input fields (title, notes)
+  - Dropdown / select widget for priority and status
+  - Interactive Action Buttons: `[ Speichern ]` and `[ Abbrechen ]` with Tab/Enter focus
+- [ ] Implement Delete confirmation modal
+- [ ] Verify with tests and prompt user for Git commit
+
+### Phase 5: Verification, Polish & Documentation
+- [ ] Run full verification suite: `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`
+- [ ] Validate end-to-end user workflows:
+  - Fresh directory onboarding -> Create task -> Toggle checkbox -> Edit task -> Save -> Re-open
+- [ ] Prompt user for final Git commit

@@ -1,6 +1,6 @@
 # TaskMage
 
-Backend service implemented in Rust using Cargo.
+Interactive Terminal User Interface (TUI) console application for Task/Todo management implemented in Rust using Cargo, with Markdown file persistence.
 
 ## Environment & Toolchain
 
@@ -22,12 +22,12 @@ Run verification steps in this order:
 
 ## Workflow & Git Conventions
 
-- **Commit Prompts**: After completing each implementation or plan phase, explicitly ask the user whether they want to create a Git commit before proceeding.
+- **Plan Maintenance (`PLAN.md`)**: Keep `PLAN.md` up-to-date at all times. Update the current phase, completed tasks, and upcoming milestones before and after implementing changes.
+- **Architecture Decisions (`ARCHITECTURE.md`)**: Document and update all architectural patterns, technology selections, data formats, and UI concepts in `ARCHITECTURE.md`.
+- **Commit Prompts**: After completing each implementation or plan phase, explicitly ask the user whether they want to create a Git commit before proceeding to the next phase.
 - **Git State**: Inspect `git status` and `git diff` before committing; only stage intended files.
 
 ## Operational & Sandbox Quirks
 
-- **Network binding**: Any network service or HTTP API must bind to `0.0.0.0` (IPv4) or `::` (IPv6), never `127.0.0.1`. Ports bound solely to loopback are unreachable by the host port forwarder.
-- **Port publishing**: To access services from the host, user publishes the port via:
-  `sbx port publish opencode-taskmage <host_port>:<container_port>`
+- **Interactive TUI in Sandbox**: TUI applications run directly in the terminal via crossterm raw mode. Tests should target non-interactive unit/logic functions; mock or headless backends can be used for UI verification if needed.
 - **Proxy**: Outbound traffic routes through `gateway.docker.internal:3128`. HTTPS Git operations are credential-injected automatically by the proxy; do not configure local Git auth tokens or run `gh auth login`.
