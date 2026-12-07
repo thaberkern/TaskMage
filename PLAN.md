@@ -1,7 +1,7 @@
 # TaskMage Implementation Plan
 
 ## Current Status
-- **Active Phase**: Phase 9 Completed (Internationalization: German & English Fully Verified)
+- **Active Phase**: Phase 10 Planned (Three-tier Task Sorting & Due Date — Implementation on hold)
 - **Last Updated**: 2026-12-07
 
 ---
@@ -157,3 +157,17 @@
 - [x] Update `README.md` and `ARCHITECTURE.md`
 - [x] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
 - [x] Prompt user for Git commit approval for Phase 9
+
+### Phase 10: Three-Tier Task Sorting & Due Date Support (@due)
+- [ ] Extend domain model: add `due_date: Option<String>` and `Task::sort_key(&self)` in `src/domain/task.rs`
+- [ ] Extend Markdown parser and serializer for `@due(YYYY-MM-DD)` in `src/storage/markdown.rs`
+- [ ] Implement sorting logic in `Document::sorted_tasks(&self)`:
+  - 1st criterion: Status (Open tasks first, completed tasks at the bottom)
+  - 2nd criterion: Priority (High > Medium > Low > None)
+  - 3rd criterion: Due date (Earliest dates first, tasks without date at the end of their priority group)
+- [ ] Add due date input field to Task Modal (`src/ui/task_modal.rs`)
+- [ ] Display due date badges in Task List (`src/ui/task_list.rs`) and Kanban columns (`src/ui/kanban.rs`)
+- [ ] Add integration tests in `tests/markdown_test.rs` and `tests/app_test.rs` for sorting and `@due` roundtrips
+- [ ] Update `README.md` and `ARCHITECTURE.md`
+- [ ] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
+- [ ] Prompt user for Git commit approval for Phase 10

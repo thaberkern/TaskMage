@@ -129,3 +129,11 @@ The codebase follows a modular clean-architecture design:
   - Configurable in `.taskmage.toml`: `language = "auto"` (default), `"de"`, or `"en"`.
   - Onboarding and file initialization dynamically create German or English starter templates and default status pipelines according to the resolved language.
 - **Status**: Accepted.
+
+### ADR-007: Three-Tier Task Sorting & Due Date Support
+- **Decision**: Standardize list and Kanban board ordering across all views based on three strictly defined criteria:
+  1. **Completion Status**: Open tasks first (`!is_done()`), completed tasks at the bottom (`is_done()`).
+  2. **Priority**: High (`!high`) > Medium (`!medium`) > Low (`!low`) > None.
+  3. **Due Date (`@due(YYYY-MM-DD)`)**: Within the same priority level, tasks with an earlier due date appear first. Tasks without a due date follow at the end of their priority group.
+- **Syntax**: Persisted in Markdown via inline `@due(YYYY-MM-DD)` attribute.
+- **Status**: Accepted (Planned).
