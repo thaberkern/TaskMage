@@ -1,3 +1,4 @@
+use crate::config::ListLayout;
 use ratatui::{
     Frame,
     layout::{Alignment, Constraint, Direction, Layout, Rect},
@@ -8,6 +9,7 @@ use ratatui::{
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingsFocus {
+    LayoutToggle,
     StatusList,
     SaveButton,
     BackButton,
@@ -22,6 +24,7 @@ pub struct StatusDialogState {
 
 #[derive(Debug, Clone)]
 pub struct SettingsState {
+    pub layout: ListLayout,
     pub statuses: Vec<String>,
     pub completed_status: String,
     pub selected_index: usize,
@@ -31,15 +34,21 @@ pub struct SettingsState {
 }
 
 impl SettingsState {
-    pub fn new(statuses: Vec<String>, completed_status: String) -> Self {
+    pub fn new(layout: ListLayout, statuses: Vec<String>, completed_status: String) -> Self {
         Self {
+            layout,
             statuses,
             completed_status,
             selected_index: 0,
-            focus: SettingsFocus::StatusList,
+            focus: SettingsFocus::LayoutToggle,
             editing_dialog: None,
             status_message: None,
         }
+    }
+
+    pub fn toggle_layout(&mut self) {
+        self.layout = self.layout.toggle();
+        self.status_message = Some(format!("Layout geändert auf: {}", self.layout.label()));
     }
 
     pub fn move_selected_up(&mut self) {
@@ -155,9 +164,10 @@ pub fn render(state: &SettingsState, frame: &mut Frame) {
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(3), // Header
-            Constraint::Min(8),    // Body (Statuses & Help)
+            Constraint::Length(3), // Layout Setting
+            Constraint::Min(6),    // Body (Statuses & Help)
             Constraint::Length(3), // Action buttons
-            Constraint::Length(1), // Footer / Shortcuts
+            Constraint::Length(3), // Dedicated Footer
         ])
         .split(area);
 
@@ -183,11 +193,62 @@ pub fn render(state: &SettingsState, frame: &mut Frame) {
     );
     frame.render_widget(header, chunks[0]);
 
-    // 2. Body: Two columns (Left: Status List, Right: Instructions & Help)
+    // 2. Layout Orientation Setting
+    let is_layout_focused = state.focus == SettingsFocus::LayoutToggle;
+    let layout_border_color = if is_layout_focused {
+        Color::Yellow
+    } else {
+        Color::DarkGray
+    };
+
+    let is_horiz = state.layout == ListLayout::Horizontal;
+    let is_vert = state.layout == ListLayout::Vertical;
+
+    let horiz_style = if is_horiz {
+        Style::default()
+            .fg(Color::Black)
+            .bg(Color::Cyan)
+            .add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(Color::Gray)
+    };
+
+    let vert_style = if is_vert {
+        Style::default()
+            .fg(Color::Black)
+            .bg(Color::Cyan)
+            .add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(Color::Gray)
+    };
+
+    let layout_line = Line::from(vec![
+        Span::styled(
+            " Ausrichtung der Aufgaben & Details:  ",
+            Style::default().fg(Color::White),
+        ),
+        Span::styled(" [ 1: Nebeneinander (Horizontal) ] ", horiz_style),
+        Span::raw("   "),
+        Span::styled(" [ 2: Untereinander (Vertikal) ] ", vert_style),
+        Span::styled(
+            "  (Umschalten mit [Space/1/2])",
+            Style::default().fg(Color::DarkGray),
+        ),
+    ]);
+
+    let layout_block = Block::default()
+        .title(" 📐 Ansichts-Layout ")
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(layout_border_color));
+    let layout_p = Paragraph::new(layout_line).block(layout_block);
+    frame.render_widget(layout_p, chunks[1]);
+
+    // 3. Body: Two columns (Left: Status List, Right: Instructions & Help)
     let body_chunks = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(55), Constraint::Percentage(45)])
-        .split(chunks[1]);
+        .split(chunks[2]);
 
     // Status List
     let is_list_focused = state.focus == SettingsFocus::StatusList;
@@ -324,11 +385,11 @@ pub fn render(state: &SettingsState, frame: &mut Frame) {
     let help_p = Paragraph::new(help_text).block(help_block);
     frame.render_widget(help_p, body_chunks[1]);
 
-    // 3. Buttons Row
+    // 4. Buttons Row
     let btn_chunks = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
-        .split(chunks[2]);
+        .split(chunks[3]);
 
     let save_style = if state.focus == SettingsFocus::SaveButton {
         Style::default()
@@ -368,19 +429,62 @@ pub fn render(state: &SettingsState, frame: &mut Frame) {
         );
     frame.render_widget(back_btn, btn_chunks[1]);
 
-    // 4. Status Bar
-    let status_text = state
-        .status_message
-        .as_deref()
-        .unwrap_or("[Tab] Fokus wechseln | [Enter] Speichern | [Esc/q/c] Zurück zur Liste");
-    let status_p = Paragraph::new(Line::from(vec![
-        Span::styled(" ", Style::default()),
-        Span::styled(status_text, Style::default().fg(Color::DarkGray)),
-    ]))
-    .alignment(Alignment::Left);
-    frame.render_widget(status_p, chunks[3]);
+    // 5. Dedicated Footer / Shortcuts
+    let footer_block = Block::default()
+        .title(" ⌨️ Befehle & Shortcuts ")
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(Color::DarkGray));
 
-    // 5. Floating Sub-Dialog (if active)
+    let footer_line = if let Some(msg) = &state.status_message {
+        Line::from(vec![
+            Span::styled(" ℹ️  ", Style::default().fg(Color::Cyan)),
+            Span::styled(
+                msg,
+                Style::default()
+                    .fg(Color::White)
+                    .add_modifier(Modifier::BOLD),
+            ),
+        ])
+    } else {
+        Line::from(vec![
+            Span::styled(
+                "[Tab] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Fokus wechseln  "),
+            Span::styled(
+                "[Space] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Umschalten / Auswählen  "),
+            Span::styled(
+                "[Enter] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Speichern  "),
+            Span::styled(
+                "[Esc/q/c] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Zurück zur Aufgabenliste"),
+        ])
+    };
+
+    let footer_p = Paragraph::new(footer_line)
+        .alignment(Alignment::Center)
+        .block(footer_block);
+    frame.render_widget(footer_p, chunks[4]);
+
+    // 6. Floating Sub-Dialog (if active)
     if let Some(dialog) = &state.editing_dialog {
         render_sub_dialog(dialog, frame);
     }

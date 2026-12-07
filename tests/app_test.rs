@@ -233,7 +233,13 @@ fn test_app_settings_view_and_modify_statuses() {
     app.handle_key(key(KeyCode::Char('c'))).unwrap();
     assert!(matches!(app.view, AppView::Settings(_)));
 
-    // 2. Add new status "In Review"
+    // 2. Toggle layout orientation to Vertical
+    app.handle_key(key(KeyCode::Char('2'))).unwrap();
+
+    // 3. Tab to focus StatusList
+    app.handle_key(key(KeyCode::Tab)).unwrap();
+
+    // 4. Add new status "In Review"
     app.handle_key(key(KeyCode::Char('a'))).unwrap();
     if let AppView::Settings(ref mut s) = app.view {
         assert!(s.editing_dialog.is_some());
@@ -249,25 +255,26 @@ fn test_app_settings_view_and_modify_statuses() {
         assert!(s.statuses.contains(&"In Review".to_string()));
     }
 
-    // 3. Move "In Review" up with 'K'
+    // 5. Move "In Review" up with 'K'
     if let AppView::Settings(ref mut s) = app.view {
         let last_idx = s.statuses.len() - 1;
         s.selected_index = last_idx;
     }
     app.handle_key(key(KeyCode::Char('K'))).unwrap();
 
-    // 4. Set as completed status with Space
+    // 6. Set as completed status with Space
     app.handle_key(key(KeyCode::Char(' '))).unwrap();
     if let AppView::Settings(ref s) = app.view {
         assert_eq!(s.completed_status, "In Review");
     }
 
-    // 5. Navigate to Save button (Tab -> Tab) and press Enter
+    // 7. Navigate to Save button (Tab) and press Enter
     app.handle_key(key(KeyCode::Tab)).unwrap();
     app.handle_key(key(KeyCode::Enter)).unwrap();
 
     // Should return to TaskList and update config
     assert!(matches!(app.view, AppView::TaskList));
+    assert_eq!(app.config.layout, taskmage::config::ListLayout::Vertical);
     assert!(app.config.statuses.contains(&"In Review".to_string()));
     assert_eq!(app.config.completed_status, "In Review");
 
@@ -275,6 +282,7 @@ fn test_app_settings_view_and_modify_statuses() {
     let config_file = dir_path.join(".taskmage.toml");
     assert!(config_file.is_file());
     let config_content = fs::read_to_string(&config_file).unwrap();
+    assert!(config_content.contains("layout = \"vertical\""));
     assert!(config_content.contains("In Review"));
     assert!(config_content.contains("completed_status = \"In Review\""));
 }

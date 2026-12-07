@@ -26,7 +26,7 @@ pub fn render_kanban_board(ctx: KanbanContext<'_>, frame: &mut Frame) {
         .constraints([
             Constraint::Length(3), // Header & Tabs
             Constraint::Min(6),    // Kanban Columns
-            Constraint::Length(1), // Footer / Shortcuts
+            Constraint::Length(3), // Dedicated Footer / Shortcuts
         ])
         .split(area);
 
@@ -55,15 +55,94 @@ pub fn render_kanban_board(ctx: KanbanContext<'_>, frame: &mut Frame) {
         );
     }
 
-    // 3. Footer
-    let default_shortcuts = "[1: Liste] [2: Kanban] | [←/→/h/l] Spalte  [↑/↓/k/j] Karte  [H/L] Verschieben  [a] Neu  [e] Edit  [d] Del  [c] Settings";
-    let status_text = ctx.status_message.unwrap_or(default_shortcuts);
+    // 3. Dedicated Footer
+    let footer_block = Block::default()
+        .title(" ⌨️ Befehle & Shortcuts ")
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(Color::DarkGray));
 
-    let footer = Paragraph::new(Line::from(vec![
-        Span::styled(" ", Style::default()),
-        Span::styled(status_text, Style::default().fg(Color::DarkGray)),
-    ]))
-    .alignment(Alignment::Left);
+    let footer_line = if let Some(msg) = ctx.status_message {
+        Line::from(vec![
+            Span::styled(" ℹ️  ", Style::default().fg(Color::Cyan)),
+            Span::styled(
+                msg,
+                Style::default()
+                    .fg(Color::White)
+                    .add_modifier(Modifier::BOLD),
+            ),
+        ])
+    } else {
+        Line::from(vec![
+            Span::styled(
+                "[1] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Liste  "),
+            Span::styled(
+                "[2] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Kanban  "),
+            Span::styled(
+                "[←/→/h/l] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Spalte  "),
+            Span::styled(
+                "[↑/↓/k/j] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Karte  "),
+            Span::styled(
+                "[H/L] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Verschieben  "),
+            Span::styled(
+                "[a] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Neu  "),
+            Span::styled(
+                "[e] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Edit  "),
+            Span::styled(
+                "[d] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Del  "),
+            Span::styled(
+                "[c] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Settings"),
+        ])
+    };
+
+    let footer = Paragraph::new(footer_line)
+        .alignment(Alignment::Center)
+        .block(footer_block);
     frame.render_widget(footer, chunks[2]);
 }
 

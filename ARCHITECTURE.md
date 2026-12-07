@@ -31,8 +31,8 @@ The codebase follows a modular clean-architecture design:
 
 - **Domain**: Pure business entities (`Task`, `TaskStatus`, `Priority`, `Tag`), independent of UI and storage.
 - **Storage**: Markdown serialization/deserialization engine and directory configuration management.
-- **Application**: Coordinates state transitions, commands (Add, Edit, Toggle, Delete), and current view state.
-- **UI**: Renders widgets (lists, checkboxes, dropdowns, input fields, buttons) using `ratatui` onto `crossterm` buffers.
+- **Application**: Coordinates state transitions, commands (Add, Edit, Toggle, Delete, Cycle status), and active view state.
+- **UI**: Renders widgets (lists, detail panels, Kanban columns, checkboxes, pills, inputs, buttons) using `ratatui` onto `crossterm` buffers.
 
 ---
 
@@ -45,13 +45,13 @@ The codebase follows a modular clean-architecture design:
 
 ### ADR-002: TUI Framework & Terminal Backend
 - **Decision**: `ratatui` with `crossterm` backend.
-- **Context**: `ratatui` provides rich terminal UI widgets (blocks, lists, tables, layouts, popups, custom widgets) and is the actively maintained standard in the Rust ecosystem. `crossterm` provides robust cross-platform terminal raw mode and event handling (keys, resize, optional mouse).
+- **Context**: `ratatui` provides rich terminal UI widgets (blocks, lists, layouts, popups, custom widgets) and is the actively maintained standard in the Rust ecosystem. `crossterm` provides robust cross-platform terminal raw mode and event handling (keys, resize, optional mouse).
 - **Status**: Accepted.
 
 ### ADR-003: Task Persistence in Markdown Format
 - **Decision**: Persist tasks directly into a `.md` Markdown file using GitHub-Flavored Markdown (GFM) task list syntax:
-  - `- [ ] Open task title @status("In Umsetzung") #tag1 #tag2 !high <!-- id: t-1 -->`
-  - `- [x] Completed task title @status("Erledigt") <!-- id: t-2 -->`
+  - `- [ ] Open task title @status("In Progress") #tag1 #tag2 !high <!-- id: t-1 -->`
+  - `- [x] Completed task title @status("Done") <!-- id: t-2 -->`
 - **Metadata Details**:
   - **Status**: Standard GFM checkboxes (`- [ ]` / `- [x]`), enriched with `@status("<Status-Name>")` for granular custom workflows. Tasks without explicit `@status` default to `"Offen"` (for `- [ ]`) or `"Erledigt"` (for `- [x]`).
   - **Inline Tags**: Formatted as `#tag-name` within the task title line.
@@ -64,39 +64,45 @@ The codebase follows a modular clean-architecture design:
 ### ADR-004: Local Directory Configuration & First-Start Onboarding
 - **Decision**: Store directory-specific settings in `.taskmage.toml` within the current working directory, with CLI override support.
 - **Configurable Workflow Statuses**:
-  - `.taskmage.toml` defines the available task statuses:
-    `statuses = ["In Planung", "Offen", "In Umsetzung", "In Test", "Erledigt"]`
-    `completed_status = "Erledigt"`
-  - Default generic set suggested during onboarding and modifiable in `.taskmage.toml` at any time.
+  - `.taskmage.toml` defines the available task statuses and completion marker:
+    ```toml
+    tasks_file = "TASKS.md"
+    statuses = ["In Planung", "Offen", "In Umsetzung", "In Test", "Erledigt"]
+    completed_status = "Erledigt"
+    layout = "horizontal" # or "vertical"
+    ```
+  - Default generic set suggested during onboarding and modifiable in `.taskmage.toml` or the interactive Settings screen at any time.
 - **Behavior**:
   - **CLI Flag Override**: Running `taskmage --file <path>` (or `-f <path>`) directly targets the specified Markdown file, bypassing or overriding `.taskmage.toml`.
   - **First-Start Detection**: When launched without a CLI flag in a directory without `.taskmage.toml`, TaskMage detects the first-start state.
   - **Onboarding Workflow**: The TUI prompts for the desired Markdown file path/name (defaulting to `TASKS.md`).
-  - **Template Initialization**: If the target Markdown file does not exist, TaskMage creates it populated with a structured starter template (header `# Aufgaben`, section `## Offen`, and a welcome task).
-  - **Config Persistence**: `.taskmage.toml` is written with `tasks_file` and the status workflow list.
-  - **Subsequent Runs**: Automatically loads the configured file and status settings.
+  - **Template Initialization**: If the target Markdown file does not exist, TaskMage creates it populated with a structured starter template.
+  - **Config Persistence**: `.taskmage.toml` is written with `tasks_file`, status workflow pipeline, and layout mode.
+  - **Subsequent Runs**: Automatically loads the configured file and settings.
 - **Status**: Accepted.
 
-### ADR-005: Interactive UI Components & Navigation
-- **Decision**: Provide visual, modern TUI elements:
-  - **Version in Title**: Header bars consistently display the application version (e.g. `🔮 TaskMage v0.1.0`).
+### ADR-005: Interactive UI Components, Tabs & Navigation
+- **Decision**: Provide modern, visually appealing TUI elements:
+  - **Version in Title**: Header bars consistently display the application version (e.g. `🔮 TaskMage v0.5.0`).
   - **Tab Navigation**: Header contains tabs `[ 1: Liste ]` and `[ 2: Kanban ]` directly switchable via keys `1` and `2`.
-  - **Main View Layout (Tab 1: Liste)**: Two-pane split: 60% Task list (left) and 40% Task details (right).
+  - **Main View Layout (Tab 1: List)**:
+    - Configurable layout orientation: **Horizontal (side-by-side, 60/40)** or **Vertical (stacked)**.
+    - Left/Top pane: Task list with interactive checkboxes (`[ ]` / `[✓]`), status badges, `#tags`, and priority badges.
+    - Right/Bottom pane: Detailed task inspector (full title, status, priority, tags, section, ID, multiline notes).
   - **Kanban Board View (Tab 2: Kanban)**:
     - Multi-column layout where each column represents a status in the configured workflow pipeline.
     - Columns display status title and task count (e.g. `In Umsetzung (2)`).
     - Tasks are rendered as cards with title, status, priority color badge, and `#tags`.
     - Selected card and active column are visually highlighted.
     - Moving cards across columns: `Shift + ←` / `Shift + →` (or `H` / `L`) immediately transitions the task's status to the previous/next pipeline step and auto-saves to Markdown.
-  - **Checkboxes**: Visual toggles (`[ ]` / `[✓]`) with Spacebar toggle and immediate auto-save.
-  - **Color Highlights**: Priority badges (Red for `!high`, Yellow for `!medium`, Blue for `!low`, DarkGray for `None`), Magenta for `#tags`, Cyan for UI framing.
-  - **Task Detail View**: Right pane renders full task details: Title, Status, Priority, Tags, Section, ID, and complete multiline notes.
   - **Interactive Settings Area (`AppView::Settings`)**:
     - Dedicated full-screen settings interface accessed via `c` or `o`.
+    - Layout orientation selector: toggle between horizontal (side-by-side) and vertical (stacked) views.
     - Visual management of the workflow status pipeline: add (`a`), rename (`e`), delete (`d`), reorder up/down (`K`/`J` or `Shift+Up`/`Shift+Down`), and set completion status (`Space`).
     - Immediate persistence to `.taskmage.toml`.
+  - **Dedicated Footer Bar**: Every screen features a standardized, rounded footer bar clearly displaying active shortcuts and contextual status messages.
   - **Modals & Forms**:
-    - **Task Add/Edit Modal**: Floating popup with text fields for Title, Tags, Section, multiline Notes; horizontal badge/pill selector for Priority (`[ None ] [ Low ] [ Medium ] [ High ]`); and interactive action buttons (`[ Speichern ]`, `[ Abbrechen ]`).
+    - **Task Add/Edit Modal**: Floating popup with text fields for Title, Tags, Section, multiline Notes; horizontal badge/pill selector for Priority (`[ None ] [ Low ] [ Medium ] [ High ]`); status selector; and interactive action buttons (`[ Speichern ]`, `[ Abbrechen ]`).
     - **Delete Confirmation Modal**: Safety prompt before removing a task.
   - **Navigation & Shortcuts**:
     - `1` / `2`: Switch between List view and Kanban board view.

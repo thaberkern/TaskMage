@@ -22,6 +22,7 @@ Run verification steps in this order:
 
 ## Workflow & Git Conventions
 
+- **Documentation Language**: All project documentation (`PLAN.md`, `ARCHITECTURE.md`, `README.md`, ADRs, code comments, and commit messages) MUST always be written in English.
 - **Plan Maintenance (`PLAN.md`)**: Keep `PLAN.md` up-to-date at all times. Update the current phase, completed tasks, and upcoming milestones before and after implementing changes.
 - **Architecture Decisions (`ARCHITECTURE.md`)**: Document and update all architectural patterns, technology selections, data formats, and UI concepts in `ARCHITECTURE.md`.
 - **Commit Prompts**: After completing each implementation or plan phase, explicitly ask the user whether they want to create a Git commit before proceeding to the next phase.

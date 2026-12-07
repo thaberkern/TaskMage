@@ -1,3 +1,4 @@
+use crate::config::ListLayout;
 use crate::domain::{Document, Priority, Task};
 use ratatui::{
     Frame,
@@ -11,6 +12,7 @@ use std::path::Path;
 pub fn render_main_view(
     document: &Document,
     selected_index: usize,
+    layout_mode: ListLayout,
     tasks_file: Option<&Path>,
     status_message: Option<&str>,
     frame: &mut Frame,
@@ -22,7 +24,7 @@ pub fn render_main_view(
         .constraints([
             Constraint::Length(3), // Header
             Constraint::Min(5),    // Two-pane main body
-            Constraint::Length(1), // Footer / Shortcuts
+            Constraint::Length(3), // Dedicated Footer / Shortcuts
         ])
         .split(area);
 
@@ -62,30 +64,107 @@ pub fn render_main_view(
     );
     frame.render_widget(header, chunks[0]);
 
-    // 2. Two-Pane Split: 60% Left (List) / 40% Right (Details)
+    // 2. Two-Pane Split: Horizontal (Side-by-side) or Vertical (Stacked)
+    let split_direction = match layout_mode {
+        ListLayout::Horizontal => Direction::Horizontal,
+        ListLayout::Vertical => Direction::Vertical,
+    };
+
     let body_chunks = Layout::default()
-        .direction(Direction::Horizontal)
+        .direction(split_direction)
         .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
         .split(chunks[1]);
 
     let tasks = document.tasks();
     let selected_task = tasks.get(selected_index).copied();
 
-    // Render Left Pane (Task List)
+    // Render Pane 1 (Task List)
     render_list_pane(&tasks, selected_index, body_chunks[0], frame);
 
-    // Render Right Pane (Task Details)
+    // Render Pane 2 (Task Details)
     render_detail_pane(selected_task, body_chunks[1], frame);
 
-    // 3. Footer / Shortcuts
-    let default_shortcuts = "[a] Neu  [e] Bearbeiten  [d] Löschen  [Space] Abhaken  [s] Status  [c] Settings  [↑/↓] Navigieren  [q] Beenden";
-    let status_text = status_message.unwrap_or(default_shortcuts);
+    // 3. Dedicated Footer / Shortcuts
+    let footer_block = Block::default()
+        .title(" ⌨️ Befehle & Shortcuts ")
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(Color::DarkGray));
 
-    let footer = Paragraph::new(Line::from(vec![
-        Span::styled(" ", Style::default()),
-        Span::styled(status_text, Style::default().fg(Color::DarkGray)),
-    ]))
-    .alignment(Alignment::Left);
+    let footer_line = if let Some(msg) = status_message {
+        Line::from(vec![
+            Span::styled(" ℹ️  ", Style::default().fg(Color::Cyan)),
+            Span::styled(
+                msg,
+                Style::default()
+                    .fg(Color::White)
+                    .add_modifier(Modifier::BOLD),
+            ),
+        ])
+    } else {
+        Line::from(vec![
+            Span::styled(
+                " [a] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Neu  "),
+            Span::styled(
+                "[e] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Edit  "),
+            Span::styled(
+                "[d] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Löschen  "),
+            Span::styled(
+                "[Space] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Abhaken  "),
+            Span::styled(
+                "[s] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Status  "),
+            Span::styled(
+                "[c] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Settings  "),
+            Span::styled(
+                "[↑/↓] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Navigieren  "),
+            Span::styled(
+                "[q] ",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::raw("Beenden"),
+        ])
+    };
+
+    let footer = Paragraph::new(footer_line)
+        .alignment(Alignment::Center)
+        .block(footer_block);
     frame.render_widget(footer, chunks[2]);
 }
 

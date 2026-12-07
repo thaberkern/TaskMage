@@ -20,6 +20,30 @@ pub fn default_completed_status() -> String {
     "Erledigt".to_string()
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum ListLayout {
+    #[default]
+    Horizontal,
+    Vertical,
+}
+
+impl ListLayout {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Horizontal => "Nebeneinander (Horizontal)",
+            Self::Vertical => "Untereinander (Vertikal)",
+        }
+    }
+
+    pub fn toggle(&self) -> Self {
+        match self {
+            Self::Horizontal => Self::Vertical,
+            Self::Vertical => Self::Horizontal,
+        }
+    }
+}
+
 pub const STARTER_TEMPLATE: &str = r#"# Aufgaben
 
 ## Offen
@@ -34,6 +58,8 @@ pub struct Config {
     pub statuses: Vec<String>,
     #[serde(default = "default_completed_status")]
     pub completed_status: String,
+    #[serde(default)]
+    pub layout: ListLayout,
 }
 
 impl Default for Config {
@@ -42,6 +68,7 @@ impl Default for Config {
             tasks_file: DEFAULT_TASKS_FILE.to_string(),
             statuses: default_statuses(),
             completed_status: default_completed_status(),
+            layout: ListLayout::default(),
         }
     }
 }
@@ -52,12 +79,18 @@ impl Config {
             tasks_file: tasks_file.into(),
             statuses: default_statuses(),
             completed_status: default_completed_status(),
+            layout: ListLayout::default(),
         }
     }
 
     pub fn with_statuses(mut self, statuses: Vec<String>, completed: impl Into<String>) -> Self {
         self.statuses = statuses;
         self.completed_status = completed.into();
+        self
+    }
+
+    pub fn with_layout(mut self, layout: ListLayout) -> Self {
+        self.layout = layout;
         self
     }
 

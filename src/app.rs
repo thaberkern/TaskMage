@@ -1,4 +1,4 @@
-use crate::config::{Config, PathResolution, init_tasks_file, resolve_tasks_path};
+use crate::config::{Config, ListLayout, PathResolution, init_tasks_file, resolve_tasks_path};
 use crate::domain::{Document, Task, TaskStatus};
 use crate::storage::{parse, serialize};
 use crate::ui::confirm_modal::{self, ConfirmFocus, ConfirmModalState};
@@ -249,6 +249,7 @@ impl App {
             }
             KeyCode::Char('c') | KeyCode::Char('o') => {
                 let settings = SettingsState::new(
+                    self.config.layout,
                     self.config.statuses.clone(),
                     self.config.completed_status.clone(),
                 );
@@ -481,17 +482,38 @@ impl App {
             }
             KeyCode::Tab => {
                 state.focus = match state.focus {
+                    SettingsFocus::LayoutToggle => SettingsFocus::StatusList,
                     SettingsFocus::StatusList => SettingsFocus::SaveButton,
                     SettingsFocus::SaveButton => SettingsFocus::BackButton,
-                    SettingsFocus::BackButton => SettingsFocus::StatusList,
+                    SettingsFocus::BackButton => SettingsFocus::LayoutToggle,
                 };
             }
             KeyCode::BackTab => {
                 state.focus = match state.focus {
-                    SettingsFocus::StatusList => SettingsFocus::BackButton,
+                    SettingsFocus::LayoutToggle => SettingsFocus::BackButton,
+                    SettingsFocus::StatusList => SettingsFocus::LayoutToggle,
                     SettingsFocus::SaveButton => SettingsFocus::StatusList,
                     SettingsFocus::BackButton => SettingsFocus::SaveButton,
                 };
+            }
+            KeyCode::Left | KeyCode::Right => {
+                if state.focus == SettingsFocus::LayoutToggle {
+                    state.toggle_layout();
+                }
+            }
+            KeyCode::Char('1') => {
+                if state.focus == SettingsFocus::LayoutToggle {
+                    state.layout = ListLayout::Horizontal;
+                    state.status_message =
+                        Some("Layout geändert auf: Nebeneinander (Horizontal)".to_string());
+                }
+            }
+            KeyCode::Char('2') => {
+                if state.focus == SettingsFocus::LayoutToggle {
+                    state.layout = ListLayout::Vertical;
+                    state.status_message =
+                        Some("Layout geändert auf: Untereinander (Vertikal)".to_string());
+                }
             }
             KeyCode::Up | KeyCode::Char('k') => {
                 if state.focus == SettingsFocus::StatusList {
@@ -535,6 +557,9 @@ impl App {
                 state.remove_selected();
             }
             KeyCode::Char(' ') => match state.focus {
+                SettingsFocus::LayoutToggle => {
+                    state.toggle_layout();
+                }
                 SettingsFocus::StatusList => {
                     state.set_selected_as_completed();
                 }
@@ -546,6 +571,9 @@ impl App {
                 }
             },
             KeyCode::Enter => match state.focus {
+                SettingsFocus::LayoutToggle => {
+                    state.toggle_layout();
+                }
                 SettingsFocus::StatusList => {
                     state.open_edit_dialog();
                 }
@@ -563,11 +591,12 @@ impl App {
     }
 
     fn save_settings(&mut self) -> io::Result<()> {
-        let (statuses, completed) = match &self.view {
-            AppView::Settings(s) => (s.statuses.clone(), s.completed_status.clone()),
+        let (layout, statuses, completed) = match &self.view {
+            AppView::Settings(s) => (s.layout, s.statuses.clone(), s.completed_status.clone()),
             _ => return Ok(()),
         };
 
+        self.config.layout = layout;
         self.config.statuses = statuses;
         self.config.completed_status = completed;
         self.config.save_to_dir(&self.working_dir)?;
@@ -620,6 +649,7 @@ impl App {
             }
             KeyCode::Char('c') | KeyCode::Char('o') => {
                 let settings = SettingsState::new(
+                    self.config.layout,
                     self.config.statuses.clone(),
                     self.config.completed_status.clone(),
                 );
@@ -756,6 +786,7 @@ impl App {
                         render_main_view(
                             &self.document,
                             self.selected_task_index,
+                            self.config.layout,
                             self.tasks_file.as_deref(),
                             self.status_message.as_deref(),
                             frame,

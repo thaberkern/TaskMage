@@ -1,87 +1,94 @@
 # 🔮 TaskMage
 
-> Moderne, komfortable Terminal-Applikation (TUI) zur Aufgaben- und Todo-Verwaltung in Rust – mit nativer Markdown-Dateipersistenz.
+> Modern, intuitive Terminal User Interface (TUI) for task and todo management in Rust — powered by native Markdown file persistence.
 
 [![Rust](https://img.shields.io/badge/Rust-2024_Edition-orange.svg)](https://www.rust-lang.org/)
 [![Ratatui](https://img.shields.io/badge/TUI-Ratatui_0.29-blue.svg)](https://ratatui.rs/)
-[![License](https://img.shields.io/badge/License-MIT%20%2F%20Apache--2.0-blue.svg)](#lizenz)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](#license)
 
 ---
 
-## Inhaltsverzeichnis
+## Table of Contents
 
-- [Über TaskMage](#über-taskmage)
-- [Funktionen](#funktionen)
+- [About TaskMage](#about-taskmage)
+- [Features](#features)
 - [Installation](#installation)
+  - [Quick Install via Cargo (Cross-Platform)](#-quick-install-via-cargo-cross-platform)
   - [macOS](#macos)
   - [Linux](#linux)
-- [Schnellstart](#schnellstart)
-- [Tastatursteuerung & Shortcuts](#tastatursteuerung--shortcuts)
-- [Markdown-Dateiformat](#markdown-dateiformat)
-- [Konfiguration (.taskmage.toml)](#konfiguration-taskmagetoml)
+- [Quickstart](#quickstart)
+- [Keyboard Controls & Shortcuts](#keyboard-controls--shortcuts)
+- [Markdown Storage Format](#markdown-storage-format)
+- [Configuration (.taskmage.toml)](#configuration-taskmagetoml)
+- [License](#license)
 
 ---
 
-## Über TaskMage
+## About TaskMage
 
-**TaskMage** verbindet das Tempo und den Minimalismus der Konsole mit dem Bedienkomfort moderner Benutzeroberflächen. Aufgaben werden direkt in **menschenlesbaren Markdown-Dateien** (`.md`) nach GitHub-Flavored-Markdown-Standard (GFM) gespeichert. Deine Aufgaben bleiben somit uneingeschränkt kompatibel mit Texteditoren, Notiz-Apps (wie Obsidian oder Logseq) und Git-Versionsverwaltungen.
+**TaskMage** combines the speed and minimalism of terminal workflows with the visual comfort of modern user interfaces. Tasks are stored directly in **human-readable Markdown files** (`.md`) adhering to the GitHub-Flavored Markdown (GFM) standard. Your tasks remain fully readable and editable in any standard text editor, note-taking app (such as Obsidian, Logseq, or VS Code), and version controlled in Git.
 
-### Benutzeroberfläche
+### Terminal User Interface Preview
 
 ```text
-┌─ 🔮 TaskMage • TASKS.md ────────────────────────────────────────────────────────┐
+┌─ 🔮 TaskMage v0.5.0 • [ 1: Liste ] [ 2: Kanban ] • TASKS.md ───────────────────────┐
 │ Aufgaben (3)                            │ Details                               │
-│▶ [ ] Feature bauen @status("In Umse...  │ Titel:     Feature bauen              │
+│▶ [ ] Build feature @status("In Umse...  │ Title:     Build feature              │
 │      #backend !high <!-- id: t-1 -->    │ Status:    [ ] In Umsetzung           │
-│  [ ] Dokumentation schreiben #docs !low │ Priorität: High (!high)               │
-│  [✓] Initiales Setup #setup             │ Tags:      #backend                   │
-│                                         │ Notizen:   Mehrzeilige Beschreibung   │
+│  [ ] Write documentation #docs !low     │ Priority:  High (!high)               │
+│  [✓] Initial setup #setup               │ Tags:      #backend                   │
+│                                         │ Notes:     Multi-line description     │
 └─────────────────────────────────────────┴───────────────────────────────────────┘
- [a] Neu  [e] Bearbeiten  [d] Löschen  [Space] Abhaken  [s] Status  [q] Beenden
+ ⌨️ [a] Add  [e] Edit  [d] Delete  [Space] Toggle  [s] Status  [c] Settings  [q] Quit
 ```
 
 ---
 
-## Funktionen
+## Features
 
-- 🖥️ **Zweispaltiges TUI-Layout (60/40)**:
-  - Links: Scrollbare Aufgabenliste mit interaktiven Checkboxen (`[ ]` / `[✓]`), Status, Tags und Prioritäts-Badges.
-  - Rechts: Vollständige Detailansicht inklusive mehrzeiliger Notizen, Abschnitt und Metadaten.
-- 📊 **Kanban-Board-Ansicht**:
-  - Dynamisches Multi-Spalten-Board basierend auf deiner Status-Pipeline.
-  - Nahtloser Wechsel zwischen Liste und Kanban-Board über die Zifferntasten `1` und `2`.
-  - Karten direkt mit `Shift + ←` / `Shift + →` (oder `H` / `L`) zwischen Statusspalten verschieben.
-- 🔄 **Konfigurierbare Status-Workflows**:
-  - Unterstützt flexible Workflows: `In Planung` → `Offen` → `In Umsetzung` → `In Test` → `Erledigt`.
-  - Beliebig anpassbar in der lokalen Konfigurationsdatei.
-- 🏷️ **Prioritäten & Tags**:
-  - Farbige Badges für Prioritäten (`!high`, `!medium`, `!low`).
-  - Farbige `#tags` zur Kategorisierung.
-- 📝 **Interaktive Modale & Formulare**:
-  - Aufgaben anlegen (`a`) und bearbeiten (`e`) mit Textfeldern, Status-Pills, Prioritätsauswahl und Buttons (`[ Speichern ]`, `[ Abbrechen ]`).
-  - Sicherheitsabfrage vor dem Löschen (`d`).
-- 📁 **Automatisches First-Start-Onboarding**:
-  - Fragt beim ersten Start im Verzeichnis nach Dateiname und Speicherort (Standard: `TASKS.md`) und initialisiert eine Starter-Datei.
-- ⚡ **CLI-Override**:
-  - `taskmage --file <pfad>` öffnet jede beliebige Markdown-Datei direkt.
+- 🖥️ **Flexible Dual-Pane TUI Layout**:
+  - Configurable orientation: **Side-by-side (Horizontal 60/40)** or **Stacked (Vertical)**.
+  - Left/Top: Scrollable task list with interactive checkboxes (`[ ]` / `[✓]`), status badges, tags, and priority color pills.
+  - Right/Bottom: Full task inspector showing title, status, priority, section, ID, and multiline notes.
+- 📊 **Interactive Kanban Board View**:
+  - Dynamic multi-column board built directly from your configured status pipeline.
+  - Seamless tab switching between List view and Kanban board with keys `1` and `2`.
+  - Shift cards instantly between status columns using `Shift + ←` / `Shift + →` (or `H` / `L`) with immediate auto-save.
+- 🔄 **Customizable Workflow Statuses**:
+  - Supports custom pipelines: `In Planung` → `Offen` → `In Umsetzung` → `In Test` → `Erledigt`.
+  - Fully reorderable and editable in the interactive Settings screen or `.taskmage.toml`.
+- ⚙️ **Interactive Settings Screen (`c` / `o`)**:
+  - Manage your status pipeline: add (`a`), rename (`e`), delete (`d`), and reorder (`K`/`J` or `Shift+↑`/`Shift+↓`).
+  - Toggle between horizontal and vertical list layouts with a single keypress.
+  - Select your custom completion status (`Space`).
+- 🏷️ **Priorities & Tags**:
+  - Color-coded badges for priorities (`!high`, `!medium`, `!low`).
+  - Colorized `#tags` for easy categorization.
+- 📝 **Rich Form Modals**:
+  - Create (`a`) and edit (`e`) tasks with dedicated input fields, priority selector pills, status selectors, and action buttons (`[ Speichern ]`, `[ Abbrechen ]`).
+  - Safety confirmation modal before deleting tasks (`d`).
+- 📁 **Automatic First-Start Onboarding**:
+  - Prompts for storage location and filename on first run (default: `TASKS.md`) and creates a starter template.
+- ⚡ **CLI Override**:
+  - `taskmage --file <path>` (or `-f <path>`) directly opens any target Markdown file.
 
 ---
 
 ## Installation
 
-### 🚀 Schnellinstallation via Cargo (Plattformunabhängig)
+### 🚀 Quick Install via Cargo (Cross-Platform)
 
-Wenn du [Rust & Cargo](https://www.rust-lang.org/) installiert hast, kannst du TaskMage auf **jedem Betriebssystem (macOS & Linux)** direkt aus dem Repository installieren:
+If you have [Rust & Cargo](https://www.rust-lang.org/) installed, install TaskMage with a single command on **macOS & Linux**:
 
 ```bash
 cargo install --git https://github.com/thaberkern/TaskMage.git
 ```
 
-Das Binary `taskmage` wird in `$HOME/.cargo/bin/taskmage` abgelegt und steht sofort im Terminal zur Verfügung.
+The executable `taskmage` is installed to `$HOME/.cargo/bin/taskmage` and is immediately ready to run.
 
 ---
 
-### Voraussetzungen (falls Rust noch nicht installiert ist)
+### Prerequisites (if Rust is not yet installed)
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
@@ -92,182 +99,183 @@ source "$HOME/.cargo/env"
 
 ### macOS
 
-#### Option A: Homebrew Tap (Empfohlen)
+#### Option A: Homebrew Tap (Recommended)
 ```bash
 brew tap thaberkern/tap
 brew install taskmage
 ```
 
-#### Option B: Direkt via Cargo
+#### Option B: Direct Cargo Installation
 ```bash
 cargo install --git https://github.com/thaberkern/TaskMage.git
 ```
 
-#### Option C: Aus den Quellen bauen
+#### Option C: Build from Source
 ```bash
-# Repository klonen
+# Clone repository
 git clone https://github.com/thaberkern/TaskMage.git
 cd TaskMage
 
-# Release-Build erstellen
+# Build release binary
 cargo build --release
 
-# Binary testen oder in den Pfad verschieben
+# Run or copy to PATH
 ./target/release/taskmage --version
 cp ./target/release/taskmage /usr/local/bin/  # optional
 ```
 
-> **Hinweis für macOS**: Verwende ein UTF-8-fähiges Terminal (z. B. Terminal.app, iTerm2 oder Ghostty), um alle Unicode-Symbole (`✓`, `▶`) optimal darzustellen.
+> **Note for macOS users**: Use a terminal with UTF-8 support (such as Terminal.app, iTerm2, or Ghostty) for clean rendering of Unicode symbols (`✓`, `▶`).
 
 ---
 
 ### Linux
 
-#### Option A: Direkt via Cargo
+#### Option A: Direct Cargo Installation
 ```bash
 cargo install --git https://github.com/thaberkern/TaskMage.git
 ```
 
-#### Option B: Aus den Quellen bauen
-Voraussetzungen unter Debian/Ubuntu:
+#### Option B: Build from Source
+Prerequisites on Debian / Ubuntu:
 ```bash
 sudo apt update && sudo apt install -y build-essential git
 ```
-Unter Fedora:
+On Fedora:
 ```bash
 sudo dnf groupinstall "Development Tools" && sudo dnf install -y git
 ```
 
-Bauen & Installieren:
+Build and install:
 ```bash
 git clone https://github.com/thaberkern/TaskMage.git
 cd TaskMage
 cargo build --release
 
-# In das lokale Benutzer-Bin-Verzeichnis kopieren
+# Copy to user local bin
 mkdir -p ~/.local/bin
 cp ./target/release/taskmage ~/.local/bin/
 ```
-Stelle sicher, dass `~/.local/bin` in deiner `PATH`-Variable enthalten ist.
+Ensure `~/.local/bin` is in your `PATH`.
 
 ---
 
-## Schnellstart
+## Quickstart
 
-1. **Installieren**:
+1. **Install TaskMage**:
    ```bash
    cargo install --git https://github.com/thaberkern/TaskMage.git
    ```
 
-2. **In dein Projekt- oder Notizenverzeichnis wechseln**:
+2. **Navigate to your project or notes directory**:
    ```bash
-   cd ~/mein-projekt
+   cd ~/my-project
    ```
 
-3. **TaskMage starten**:
+3. **Launch TaskMage**:
    ```bash
    taskmage
    ```
 
-3. **Ersteinrichtung**: Wenn im Verzeichnis noch keine Konfiguration existiert, öffnet sich der Onboarding-Dialog. Bestätige einfach mit `[Enter]`, um die Standarddatei `TASKS.md` anzulegen.
+4. **First Run**: If no configuration exists in the directory, the onboarding dialog appears. Press `[Enter]` to create and load `TASKS.md`.
 
-4. **Alternative Datei öffnen**:
+5. **Open a custom file**:
    ```bash
-   taskmage --file ~/notizen/todo.md
-   # oder kurz:
+   taskmage --file ~/notes/todo.md
+   # or with short flag:
    taskmage -f custom.md
    ```
 
 ---
 
-## Tastatursteuerung & Shortcuts
+## Keyboard Controls & Shortcuts
 
-### Hauptansicht (Listen- & Kanban-Modus)
+### Main View (List & Kanban Mode)
 
-| Taste | Aktion |
+| Key | Action |
 | :--- | :--- |
-| `1` | Zur **Listen-Ansicht** wechseln |
-| `2` | Zum **Kanban-Board** wechseln |
-| `↑` / `k` | Vorherige Aufgabe / Karte auswählen |
-| `↓` / `j` | Nächste Aufgabe / Karte auswählen |
-| `Space` | Aufgabe abhaken / öffnen (`[ ]` ↔ `[✓]`) |
-| `s` | Status weiterschalten (`In Planung` → `Offen` → `In Umsetzung` ...) |
-| `c` / `o` | **Einstellungen (Settings)** öffnen (Status-Pipeline verwalten) |
-| `a` | **Neue Aufgabe** erstellen (im Kanban-Board mit Spalten-Status vorselektiert) |
-| `e` | **Aufgabe bearbeiten** (öffnet Formular) |
-| `d` | **Aufgabe löschen** (öffnet Bestätigungsdialog) |
-| `q` / `Esc` | TaskMage beenden |
+| `1` | Switch to **List View** |
+| `2` | Switch to **Kanban Board** |
+| `↑` / `k` | Select previous task / card |
+| `↓` / `j` | Select next task / card |
+| `Space` | Toggle task completion (`[ ]` ↔ `[✓]`) |
+| `s` | Cycle task status to next workflow step |
+| `c` / `o` | Open **Settings** (status pipeline & layout) |
+| `a` | **Add task** (pre-selects column status in Kanban) |
+| `e` | **Edit task** (opens modal) |
+| `d` | **Delete task** (opens confirmation modal) |
+| `q` / `Esc` | Quit TaskMage |
 
-### Spezifisch im Kanban-Board (`[2]`)
+### Kanban Board Specifics (`[2]`)
 
-| Taste | Aktion |
+| Key | Action |
 | :--- | :--- |
-| `←` / `h` | Zur linken Status-Spalte wechseln |
-| `→` / `l` | Zur rechten Status-Spalte wechseln |
-| `Shift + ←` / `H` | Ausgewählte Karte in die **vorherige Spalte verschieben** |
-| `Shift + →` / `L` | Ausgewählte Karte in die **nächste Spalte verschieben** |
+| `←` / `h` | Move focus to left status column |
+| `→` / `l` | Move focus to right status column |
+| `Shift + ←` / `H` | **Shift card to previous column** (updates status & saves) |
+| `Shift + →` / `L` | **Shift card to next column** (updates status & saves) |
 
-### Im Einstellungsbereich (Settings `[c]`)
+### Settings Screen (`[c]`)
 
-| Taste | Aktion |
+| Key | Action |
 | :--- | :--- |
-| `↑` / `k` / `↓` / `j` | Status in der Liste auswählen |
-| `Shift + ↑` / `K` | Ausgewählten Status in der Pipeline nach oben verschieben |
-| `Shift + ↓` / `J` | Ausgewählten Status in der Pipeline nach unten verschieben |
-| `Space` | Als **Abschluss-Status [✓]** festlegen |
-| `a` | Neuen Status hinzufügen |
-| `e` | Ausgewählten Status umbenennen |
-| `d` | Status entfernen (mindestens 2 bleiben erhalten) |
-| `Tab` | Zwischen Liste, [Speichern] und [Zurück] wechseln |
-| `Enter` | Speichern (oder Bearbeiten) |
-| `Esc` / `q` / `c` | Zurück zur Aufgabenliste |
+| `1` / `2` / `Space` | Toggle layout (Horizontal side-by-side vs. Vertical stacked) |
+| `Tab` | Switch focus between Layout, Status List, [Speichern], and [Zurück] |
+| `↑` / `k` / `↓` / `j` | Select status in pipeline |
+| `Shift + ↑` / `K` | Move status up in workflow pipeline |
+| `Shift + ↓` / `J` | Move status down in workflow pipeline |
+| `Space` | Set selected status as **Completion Status [✓]** |
+| `a` | Add new status |
+| `e` | Rename selected status |
+| `d` | Remove status (minimum of 2 protected) |
+| `Enter` | Save settings (or edit status) |
+| `Esc` / `q` / `c` | Return to task view |
 
-### In Dialogen / Formularen (Erstellen & Bearbeiten)
+### In Modals & Forms (Create & Edit)
 
-| Taste | Aktion |
+| Key | Action |
 | :--- | :--- |
-| `Tab` | Zum nächsten Eingabefeld / Button wechseln |
-| `Shift + Tab` | Zum vorherigen Feld wechseln |
-| `←` / `→` | Status oder Priorität auswählen |
-| `Space` | Status/Priorität umschalten oder fokussierten Button betätigen |
-| `Enter` | Formular speichern und schließen |
-| `Esc` | Abbrechen ohne Speichern |
+| `Tab` | Move focus to next field / button |
+| `Shift + Tab` | Move focus to previous field |
+| `←` / `→` | Select status or priority |
+| `Space` | Toggle status/priority or activate focused button |
+| `Enter` | Save form and return |
+| `Esc` | Cancel without saving |
 
 ---
 
-## Markdown-Dateiformat
+## Markdown Storage Format
 
-TaskMage speichert Aufgaben standardkonform im GitHub-Flavored-Markdown-Format:
+TaskMage stores tasks natively using standard GitHub-Flavored Markdown:
 
 ```markdown
 # Aufgaben
 
 ## Backlog
-- [ ] UI-Layout für TaskMage entwerfen @status("In Umsetzung") #ui #design !high <!-- id: t-1 -->
-  Hier steht eine mehrzeilige Notiz oder Beschreibung.
-  Beliebiger Fließtext wird eingerückt gespeichert.
-- [x] Initiales Setup abschließen @status("Erledigt") <!-- id: t-2 -->
+- [ ] Implement TUI layout @status("In Umsetzung") #ui #design !high <!-- id: t-1 -->
+  Multi-line notes and descriptions are stored here.
+  Any indented text is preserved as detailed notes.
+- [x] Complete project scaffolding @status("Erledigt") <!-- id: t-2 -->
 ```
 
-- **Checkbox**: `- [ ]` (offen) oder `- [x]` (erledigt).
-- **Status-Attribut**: `@status("Status-Name")` für den aktuellen Workflow-Schritt.
-- **Tags**: `#tag-name` innerhalb der Task-Zeile.
-- **Priorität**: `!high`, `!medium`, `!low` (fehlt die Angabe, gilt keine Priorität).
-- **Eindeutige ID**: `<!-- id: <id> -->` als unauffälliger HTML-Kommentar am Zeilenende.
-- **Notizen**: Eingerückte Folgezeilen direkt unter der Aufgabe.
-- **Überschriften & Text**: Alle Überschriften (`#`, `##`) und sonstigen Markdown-Texte bleiben beim Speichern erhalten.
+- **Checkbox**: `- [ ]` (open) or `- [x]` (completed).
+- **Status Attribute**: `@status("Status-Name")` tracks custom workflow stages.
+- **Tags**: `#tag-name` embedded inline in the task line.
+- **Priority**: `!high`, `!medium`, or `!low` (defaults to none if omitted).
+- **Unique ID**: `<!-- id: <id> -->` formatted as an invisible HTML comment at the end of the line.
+- **Notes**: Indented lines directly underneath the task item.
+- **Preservation**: All Markdown headings (`#`, `##`), blank lines, and commentary are preserved without data loss.
 
 ---
 
-## Konfiguration (.taskmage.toml)
+## Configuration (.taskmage.toml)
 
-Beim Onboarding wird im aktuellen Verzeichnis automatisch eine `.taskmage.toml` abgelegt:
+Onboarding creates `.taskmage.toml` in your working directory:
 
 ```toml
-# Pfad zur Markdown-Datei (relativ zum Arbeitsverzeichnis oder absolut)
+# Relative or absolute path to the Markdown tasks file
 tasks_file = "TASKS.md"
 
-# Konfigurierbare Status-Pipeline
+# Customizable workflow status pipeline
 statuses = [
     "In Planung",
     "Offen",
@@ -276,8 +284,17 @@ statuses = [
     "Erledigt"
 ]
 
-# Welcher Status gilt als vollständig abgeschlossen
+# Which status is considered fully completed
 completed_status = "Erledigt"
+
+# View layout orientation: "horizontal" (side-by-side) or "vertical" (stacked)
+layout = "horizontal"
 ```
 
-Du kannst die Status-Pipeline jederzeit an die Workflows deines Teams anpassen!
+You can customize this configuration directly or interactively through the in-app Settings screen (`c`).
+
+---
+
+## License
+
+This project is licensed under the [MIT License](LICENSE-MIT).

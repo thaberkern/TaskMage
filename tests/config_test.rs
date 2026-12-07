@@ -84,3 +84,15 @@ fn test_resolve_tasks_path() {
         PathResolution::Resolved(dir_path.join("override.md"))
     );
 }
+
+#[test]
+fn test_config_layout_serialization() {
+    let dir = tempdir().unwrap();
+    let dir_path = dir.path();
+
+    let config = Config::new("tasks.md").with_layout(taskmage::config::ListLayout::Vertical);
+    config.save_to_dir(dir_path).unwrap();
+
+    let loaded = Config::load_from_dir(dir_path).unwrap().unwrap();
+    assert_eq!(loaded.layout, taskmage::config::ListLayout::Vertical);
+}
