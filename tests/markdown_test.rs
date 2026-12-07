@@ -1,0 +1,136 @@
+use taskmage::domain::{Priority, Task, TaskStatus};
+use taskmage::{parse, serialize};
+
+#[test]
+fn test_parse_simple_tasks() {
+    let md = "- [ ] Open task <!-- id: t-1 -->\n- [x] Done task <!-- id: t-2 -->\n";
+    let doc = parse(md);
+
+    assert_eq!(doc.tasks().len(), 2);
+
+    let t1 = doc.find_task("t-1").expect("task 1 not found");
+    assert_eq!(t1.title, "Open task");
+    assert_eq!(t1.status, TaskStatus::Open);
+    assert_eq!(t1.priority, Priority::None);
+    assert!(t1.tags.is_empty());
+
+    let t2 = doc.find_task("t-2").expect("task 2 not found");
+    assert_eq!(t2.title, "Done task");
+    assert_eq!(t2.status, TaskStatus::Done);
+}
+
+#[test]
+fn test_parse_metadata_priority_and_tags() {
+    let md = "- [ ] Refactor engine #rust #backend !high <!-- id: t-10 -->\n- [ ] Clean up logs #dev !low <!-- id: t-11 -->\n- [ ] Normal task !medium <!-- id: t-12 -->\n";
+    let doc = parse(md);
+
+    let t1 = doc.find_task("t-10").expect("task 10 not found");
+    assert_eq!(t1.title, "Refactor engine");
+    assert_eq!(t1.priority, Priority::High);
+    assert_eq!(t1.tags, vec!["rust", "backend"]);
+
+    let t2 = doc.find_task("t-11").expect("task 11 not found");
+    assert_eq!(t2.title, "Clean up logs");
+    assert_eq!(t2.priority, Priority::Low);
+    assert_eq!(t2.tags, vec!["dev"]);
+
+    let t3 = doc.find_task("t-12").expect("task 12 not found");
+    assert_eq!(t3.priority, Priority::Medium);
+}
+
+#[test]
+fn test_parse_indented_multiline_notes() {
+    let md = "- [ ] Implement TUI #ui !high <!-- id: t-20 -->\n  First line of notes.\n  Second line with details.\n- [ ] Next task <!-- id: t-21 -->\n";
+    let doc = parse(md);
+
+    let t = doc.find_task("t-20").expect("task 20 not found");
+    assert_eq!(t.title, "Implement TUI");
+    assert_eq!(t.notes, "First line of notes.\nSecond line with details.");
+
+    let t_next = doc.find_task("t-21").expect("task 21 not found");
+    assert_eq!(t_next.notes, "");
+}
+
+#[test]
+fn test_sections_and_headings_preservation() {
+    let md = "# Project Title\n\nIntroductory text paragraph.\n\n## Sprint 1\n- [ ] Task in sprint 1 <!-- id: s-1 -->\n\n## Sprint 2\n- [x] Task in sprint 2 <!-- id: s-2 -->\n";
+    let doc = parse(md);
+
+    assert_eq!(
+        doc.sections(),
+        vec!["Project Title", "Sprint 1", "Sprint 2"]
+    );
+
+    let t1 = doc.find_task("s-1").unwrap();
+    assert_eq!(t1.section.as_deref(), Some("Sprint 1"));
+
+    let t2 = doc.find_task("s-2").unwrap();
+    assert_eq!(t2.section.as_deref(), Some("Sprint 2"));
+}
+
+#[test]
+fn test_serialization_and_roundtrip() {
+    let md = "# Project\n\n## Backlog\n- [ ] Design feature #arch !high <!-- id: t-1 -->\n  Detailed architectural explanation.\n- [x] Initial setup !low <!-- id: t-2 -->\n";
+    let doc = parse(md);
+    let serialized = serialize(&doc);
+
+    let doc2 = parse(&serialized);
+    assert_eq!(doc.tasks().len(), doc2.tasks().len());
+
+    let t1_orig = doc.find_task("t-1").unwrap();
+    let t1_round = doc2.find_task("t-1").unwrap();
+    assert_eq!(t1_orig, t1_round);
+
+    let t2_orig = doc.find_task("t-2").unwrap();
+    let t2_round = doc2.find_task("t-2").unwrap();
+    assert_eq!(t2_orig, t2_round);
+}
+
+#[test]
+fn test_auto_id_generation_when_missing() {
+    let md = "- [ ] New task without ID #fast !high\n";
+    let doc = parse(md);
+
+    assert_eq!(doc.tasks().len(), 1);
+    assert!(doc.tasks()[0].id.is_empty());
+
+    let serialized = serialize(&doc);
+    assert!(serialized.contains("<!-- id: t-"));
+
+    let doc2 = parse(&serialized);
+    assert!(!doc2.tasks()[0].id.is_empty());
+    assert_eq!(doc2.tasks()[0].title, "New task without ID");
+    assert_eq!(doc2.tasks()[0].priority, Priority::High);
+    assert_eq!(doc2.tasks()[0].tags, vec!["fast"]);
+}
+
+#[test]
+fn test_document_mutations() {
+    let md = "## Backlog\n- [ ] Task 1 <!-- id: 1 -->\n- [ ] Task 2 <!-- id: 2 -->\n";
+    let mut doc = parse(md);
+
+    // Toggle task
+    assert!(doc.toggle_task("1"));
+    assert!(doc.find_task("1").unwrap().status.is_done());
+
+    // Update task
+    let mut updated = doc.find_task("2").unwrap().clone();
+    updated.title = "Task 2 renamed".to_string();
+    updated.priority = Priority::High;
+    assert!(doc.update_task(updated));
+    assert_eq!(doc.find_task("2").unwrap().title, "Task 2 renamed");
+    assert_eq!(doc.find_task("2").unwrap().priority, Priority::High);
+
+    // Add new task to section
+    let new_task = Task::new("Task 3")
+        .with_id("3")
+        .with_priority(Priority::Medium);
+    doc.add_task(new_task, Some("Backlog"));
+    assert_eq!(doc.tasks().len(), 3);
+    assert_eq!(doc.find_task("3").unwrap().title, "Task 3");
+
+    // Remove task
+    assert!(doc.remove_task("1"));
+    assert_eq!(doc.tasks().len(), 2);
+    assert!(doc.find_task("1").is_none());
+}

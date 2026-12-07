@@ -50,10 +50,15 @@ The codebase follows a modular clean-architecture design:
 
 ### ADR-003: Task Persistence in Markdown Format
 - **Decision**: Persist tasks directly into a `.md` Markdown file using GitHub-Flavored Markdown (GFM) task list syntax:
-  - `- [ ] Open task title`
-  - `- [x] Completed task title`
-- **Metadata**: Attributes like priority and tags are serialized cleanly (e.g. `[priority: high]` or `#tag`), while preserving human readability so files can be opened and edited with any standard Markdown editor (Obsidian, VS Code, etc.).
-- **Roundtrip Fidelity**: Custom parser/serializer ensures non-task content (headers, descriptive text, comments) is preserved.
+  - `- [ ] Open task title #tag1 #tag2 !high <!-- id: t-1 -->`
+  - `- [x] Completed task title <!-- id: t-2 -->`
+- **Metadata Details**:
+  - **Status**: `- [ ]` (Open) and `- [x]` / `- [X]` (Done).
+  - **Inline Tags**: Formatted as `#tag-name` within the task title line.
+  - **Inline Priority**: Explicitly marked with `!high`, `!medium`, or `!low` (defaults to `None` if omitted).
+  - **Task ID**: Stable, unique ID formatted as an invisible HTML comment at the end of the line: `<!-- id: <id> -->`.
+  - **Multiline Notes**: Indented block (at least 2 spaces or tab) immediately following the task line.
+- **Roundtrip Fidelity**: Headings (`#`, `##`, etc.), free paragraphs, and comments are modeled in a structured document tree to ensure non-task content and section groupings are preserved completely without data loss.
 - **Status**: Accepted.
 
 ### ADR-004: Local Directory Configuration & First-Start Onboarding

@@ -1,7 +1,7 @@
 # TaskMage Implementation Plan
 
 ## Current Status
-- **Active Phase**: Phase 1 (Domain Model & Markdown Storage Engine)
+- **Active Phase**: Phase 2 (Configuration & First-Start Directory Onboarding)
 - **Last Updated**: 2026-12-07
 
 ---
@@ -20,16 +20,19 @@
 - [x] Ask user for Git commit approval for Phase 0
 
 ### Phase 1: Domain Model & Markdown Storage Engine
-- [ ] Define domain entities in `src/domain/`:
-  - `Task` struct (id, title, notes, status, priority, tags, created_at, completed_at)
-  - `TaskStatus` enum (`Open`, `Done`)
-  - `Priority` enum (`None`, `Low`, `Medium`, `High`)
-- [ ] Implement Markdown parser & serializer in `src/storage/markdown.rs`:
+- [x] Implement domain entities (`Task`, `TaskStatus`, `Priority`, `Document`, `DocumentItem`) in `src/domain/`
+- [x] Configure `uuid` and `regex` in `Cargo.toml`
+- [x] Implement robust Markdown parser in `src/storage/markdown.rs`:
   - GFM task list parsing (`- [ ]`, `- [x]`)
-  - Metadata attribute extraction and serialization
-  - Preserving non-task content (headers, commentary) during roundtrips
-- [ ] Write comprehensive unit tests for parser and serializer
-- [ ] Verify with `cargo test` and prompt user for Git commit
+  - Inline tags (`#tag`) and priority (`!high`, `!medium`, `!low`)
+  - HTML comment IDs (`<!-- id: ... -->`)
+  - Multiline indented task notes/descriptions
+  - Full document preservation (headings, blank lines, paragraphs)
+- [x] Implement Markdown serializer in `src/storage/markdown.rs` with automatic ID generation for new tasks
+- [x] Implement document mutations (add, toggle, edit, remove task)
+- [x] Write comprehensive unit tests (parsing, serialization, roundtrips, mutations)
+- [x] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
+- [x] Prompt user for Git commit approval for Phase 1
 
 ### Phase 2: Configuration & First-Start Directory Onboarding
 - [ ] Implement config manager in `src/config/`:
