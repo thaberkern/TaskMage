@@ -1,7 +1,7 @@
 # TaskMage Implementation Plan
 
 ## Current Status
-- **Active Phase**: Phase 2 (Configuration & First-Start Directory Onboarding)
+- **Active Phase**: Phase 3 (TUI Core, Terminal Lifecycle & State Management)
 - **Last Updated**: 2026-12-07
 
 ---
@@ -35,12 +35,16 @@
 - [x] Prompt user for Git commit approval for Phase 1
 
 ### Phase 2: Configuration & First-Start Directory Onboarding
-- [ ] Implement config manager in `src/config/`:
-  - Read/write `.taskmage.toml` in the current working directory
-  - Default configuration (`tasks_file = "TASKS.md"`)
-- [ ] Implement path resolution and validation logic
-- [ ] Write unit tests for configuration loading, defaulting, and saving
-- [ ] Verify with `cargo test` and prompt user for Git commit
+- [x] Implement `Config` struct (`tasks_file: String`) in `src/config/mod.rs`
+- [x] Add CLI arguments parsing (`--file` / `-f`) using `clap`
+- [x] Implement starter Markdown template initialization (`# Aufgaben\n\n## Offen\n...`)
+- [x] Implement detection and resolution logic:
+  - Check CLI flag first
+  - Check `.taskmage.toml` in current directory
+  - Provide helper to initialize both config and markdown file
+- [x] Write unit tests for configuration loading, defaulting, saving, and template generation
+- [x] Run verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
+- [x] Prompt user for Git commit approval for Phase 2
 
 ### Phase 3: TUI Core, Terminal Lifecycle & State Management
 - [ ] Implement terminal lifecycle in `src/ui/terminal.rs`:

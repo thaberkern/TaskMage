@@ -1,0 +1,86 @@
+use std::fs;
+use taskmage::config::{
+    CONFIG_FILE_NAME, Config, DEFAULT_TASKS_FILE, PathResolution, init_tasks_file,
+    resolve_tasks_path,
+};
+use tempfile::tempdir;
+
+#[test]
+fn test_default_config() {
+    let config = Config::default();
+    assert_eq!(config.tasks_file, DEFAULT_TASKS_FILE);
+}
+
+#[test]
+fn test_save_and_load_config() {
+    let dir = tempdir().unwrap();
+    let dir_path = dir.path();
+
+    assert!(!Config::exists_in_dir(dir_path));
+    assert_eq!(Config::load_from_dir(dir_path).unwrap(), None);
+
+    let config = Config::new("my_todo.md");
+    config.save_to_dir(dir_path).unwrap();
+
+    assert!(Config::exists_in_dir(dir_path));
+    let loaded = Config::load_from_dir(dir_path)
+        .unwrap()
+        .expect("config not found");
+    assert_eq!(loaded.tasks_file, "my_todo.md");
+
+    let file_content = fs::read_to_string(dir_path.join(CONFIG_FILE_NAME)).unwrap();
+    assert!(file_content.contains("tasks_file = \"my_todo.md\""));
+}
+
+#[test]
+fn test_init_tasks_file() {
+    let dir = tempdir().unwrap();
+    let task_path = dir.path().join("subfolder").join("TASKS.md");
+
+    // First initialization should create directory, write template, return true
+    let created = init_tasks_file(&task_path).unwrap();
+    assert!(created);
+    assert!(task_path.is_file());
+
+    let content = fs::read_to_string(&task_path).unwrap();
+    assert!(content.contains("# Aufgaben"));
+    assert!(content.contains("<!-- id: t-welcome -->"));
+
+    // Second initialization should not overwrite, return false
+    let created_again = init_tasks_file(&task_path).unwrap();
+    assert!(!created_again);
+}
+
+#[test]
+fn test_resolve_tasks_path() {
+    let dir = tempdir().unwrap();
+    let dir_path = dir.path();
+
+    // 1. Without config or CLI: needs onboarding
+    let res = resolve_tasks_path(None, dir_path).unwrap();
+    assert_eq!(res, PathResolution::NeedsOnboarding);
+
+    // 2. With CLI flag: overrides everything
+    let res_cli = resolve_tasks_path(Some("custom.md"), dir_path).unwrap();
+    assert_eq!(
+        res_cli,
+        PathResolution::Resolved(dir_path.join("custom.md"))
+    );
+
+    // 3. With config in directory: resolved from config
+    let config = Config::new("configured_tasks.md");
+    config.save_to_dir(dir_path).unwrap();
+
+    let res_cfg = resolve_tasks_path(None, dir_path).unwrap();
+    assert_eq!(
+        res_cfg,
+        PathResolution::Resolved(dir_path.join("configured_tasks.md"))
+    );
+
+    // 4. CLI flag still takes priority over existing config
+    let res_cli_override = resolve_tasks_path(Some("override.md"), dir_path).unwrap();
+    assert_eq!(
+        res_cli_override,
+        PathResolution::Resolved(dir_path.join("override.md"))
+    );
+}

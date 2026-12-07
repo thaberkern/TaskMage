@@ -1,5 +1,12 @@
+pub mod cli;
+pub mod config;
 pub mod domain;
 pub mod storage;
 
+pub use cli::Cli;
+pub use config::{
+    CONFIG_FILE_NAME, Config, DEFAULT_TASKS_FILE, PathResolution, STARTER_TEMPLATE,
+    init_tasks_file, resolve_tasks_path,
+};
 pub use domain::{Document, DocumentItem, Priority, Task, TaskStatus};
 pub use storage::{parse, serialize};

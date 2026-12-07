@@ -62,12 +62,14 @@ The codebase follows a modular clean-architecture design:
 - **Status**: Accepted.
 
 ### ADR-004: Local Directory Configuration & First-Start Onboarding
-- **Decision**: Store directory-specific settings in `.taskmage.toml` within the current working directory.
+- **Decision**: Store directory-specific settings in `.taskmage.toml` within the current working directory, with CLI override support.
 - **Behavior**:
-  - When TaskMage is launched in a directory without `.taskmage.toml`, it enters **Onboarding Mode**.
-  - The TUI displays an interactive modal asking the user for the storage location and file name (defaulting to `TASKS.md` in the current directory).
-  - Upon user confirmation, it initializes the file (if not yet existing) and writes `.taskmage.toml`.
-  - On subsequent launches, TaskMage reads `.taskmage.toml` and directly loads the configured Markdown file.
+  - **CLI Flag Override**: Running `taskmage --file <path>` (or `-f <path>`) directly targets the specified Markdown file, bypassing or overriding `.taskmage.toml`.
+  - **First-Start Detection**: When launched without a CLI flag in a directory without `.taskmage.toml`, TaskMage detects the first-start state.
+  - **Onboarding Workflow**: The TUI prompts for the desired Markdown file path/name (defaulting to `TASKS.md`).
+  - **Template Initialization**: If the target Markdown file does not exist, TaskMage creates it populated with a structured starter template (header `# Aufgaben`, section `## Offen`, and a welcome task).
+  - **Config Persistence**: `.taskmage.toml` is written with `tasks_file = "<path>"`.
+  - **Subsequent Runs**: Automatically loads the configured file directly.
 - **Status**: Accepted.
 
 ### ADR-005: Interactive UI Components & Navigation
