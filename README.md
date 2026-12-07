@@ -80,13 +80,19 @@ source "$HOME/.cargo/env"
 
 ### macOS
 
-#### 1. Direktinstallation via Cargo (Empfohlen)
+#### 1. Installation via Homebrew (Empfohlen)
+```bash
+brew tap thaberkern/tap
+brew install taskmage
+```
+
+#### 2. Direktinstallation via Cargo
 ```bash
 cargo install --git https://github.com/thaberkern/TaskMage.git
 ```
 Das Binary `taskmage` wird in `$HOME/.cargo/bin/taskmage` installiert und steht systemweit zur Verfügung.
 
-#### 2. Aus den Quellen bauen
+#### 3. Aus den Quellen bauen
 ```bash
 # Repository klonen
 git clone https://github.com/thaberkern/TaskMage.git
