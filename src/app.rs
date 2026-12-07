@@ -1,15 +1,12 @@
 use crate::config::{Config, PathResolution, init_tasks_file, resolve_tasks_path};
 use crate::domain::Document;
 use crate::storage::{parse, serialize};
+use crate::ui::confirm_modal::{self, ConfirmFocus, ConfirmModalState};
 use crate::ui::onboarding::{self, OnboardingFocus, OnboardingState};
+use crate::ui::task_list::render_main_view;
+use crate::ui::task_modal::{self, TaskFormFocus, TaskFormState};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::{
-    Frame,
-    layout::{Alignment, Constraint, Direction, Layout},
-    style::{Color, Modifier, Style},
-    text::{Line, Span},
-    widgets::{Block, BorderType, Borders, List, ListItem, Paragraph},
-};
+use ratatui::Frame;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -18,12 +15,15 @@ use std::path::{Path, PathBuf};
 pub enum AppView {
     Onboarding(OnboardingState),
     TaskList,
+    TaskModal(TaskFormState),
+    ConfirmDelete(ConfirmModalState),
 }
 
 pub struct App {
     pub view: AppView,
     pub working_dir: PathBuf,
     pub tasks_file: Option<PathBuf>,
+    pub config: Config,
     pub document: Document,
     pub selected_task_index: usize,
     pub status_message: Option<String>,
@@ -32,6 +32,8 @@ pub struct App {
 
 impl App {
     pub fn new(cli_file: Option<&str>, working_dir: PathBuf) -> io::Result<Self> {
+        let loaded_config = Config::load_from_dir(&working_dir)?.unwrap_or_default();
+
         match resolve_tasks_path(cli_file, &working_dir)? {
             PathResolution::Resolved(path) => {
                 let _ = init_tasks_file(&path)?;
@@ -41,6 +43,7 @@ impl App {
                     view: AppView::TaskList,
                     working_dir,
                     tasks_file: Some(path),
+                    config: loaded_config,
                     document,
                     selected_task_index: 0,
                     status_message: Some("Aufgaben geladen.".to_string()),
@@ -51,6 +54,7 @@ impl App {
                 view: AppView::Onboarding(OnboardingState::new()),
                 working_dir,
                 tasks_file: None,
+                config: loaded_config,
                 document: Document::new(),
                 selected_task_index: 0,
                 status_message: None,
@@ -63,6 +67,8 @@ impl App {
         match &mut self.view {
             AppView::Onboarding(_) => self.handle_onboarding_key(key),
             AppView::TaskList => self.handle_task_list_key(key),
+            AppView::TaskModal(_) => self.handle_task_modal_key(key),
+            AppView::ConfirmDelete(_) => self.handle_confirm_delete_key(key),
         }
     }
 
@@ -142,6 +148,7 @@ impl App {
         init_tasks_file(&target_path)?;
         let config = Config::new(&input_path);
         config.save_to_dir(&self.working_dir)?;
+        self.config = config;
 
         let content = fs::read_to_string(&target_path)?;
         self.document = parse(&content);
@@ -170,15 +177,228 @@ impl App {
                     self.selected_task_index += 1;
                 }
             }
+            KeyCode::Char('a') => {
+                let modal = TaskFormState::for_new_task(self.config.statuses.clone());
+                self.view = AppView::TaskModal(modal);
+            }
+            KeyCode::Char('e') => {
+                let tasks = self.document.tasks();
+                if let Some(task) = tasks.get(self.selected_task_index) {
+                    let modal = TaskFormState::for_edit_task(task, self.config.statuses.clone());
+                    self.view = AppView::TaskModal(modal);
+                }
+            }
+            KeyCode::Char('d') => {
+                let tasks = self.document.tasks();
+                if let Some(task) = tasks.get(self.selected_task_index) {
+                    let modal = ConfirmModalState::new(task.id.clone(), task.title.clone());
+                    self.view = AppView::ConfirmDelete(modal);
+                }
+            }
             KeyCode::Char(' ') => {
                 let tasks = self.document.tasks();
                 if let Some(task) = tasks.get(self.selected_task_index) {
                     let task_id = task.id.clone();
                     self.document.toggle_task(&task_id);
                     self.save_document()?;
-                    self.status_message = Some("Task-Status aktualisiert.".to_string());
+                    self.status_message = Some("Task-Status umgeschaltet.".to_string());
                 }
             }
+            KeyCode::Char('s') => {
+                // Cycle task status through the configured workflow steps
+                let tasks = self.document.tasks();
+                if let Some(task) = tasks.get(self.selected_task_index) {
+                    let task_id = task.id.clone();
+                    if let Some(task_mut) = self.document.find_task_mut(&task_id) {
+                        task_mut.cycle_status(&self.config.statuses);
+                        let new_status = task_mut.status.to_string();
+                        self.save_document()?;
+                        self.status_message = Some(format!("Status geändert auf: {new_status}"));
+                    }
+                }
+            }
+            _ => {}
+        }
+
+        Ok(())
+    }
+
+    fn handle_task_modal_key(&mut self, key: KeyEvent) -> io::Result<()> {
+        let state = match &mut self.view {
+            AppView::TaskModal(s) => s,
+            _ => return Ok(()),
+        };
+
+        match key.code {
+            KeyCode::Esc => {
+                self.view = AppView::TaskList;
+            }
+            KeyCode::Tab => {
+                if key.modifiers.contains(KeyModifiers::SHIFT) {
+                    state.focus = state.focus.prev();
+                } else {
+                    state.focus = state.focus.next();
+                }
+            }
+            KeyCode::BackTab => {
+                state.focus = state.focus.prev();
+            }
+            KeyCode::Enter => match state.focus {
+                TaskFormFocus::SaveButton => {
+                    self.save_task_from_modal()?;
+                }
+                TaskFormFocus::CancelButton => {
+                    self.view = AppView::TaskList;
+                }
+                _ => {
+                    self.save_task_from_modal()?;
+                }
+            },
+            KeyCode::Left => match state.focus {
+                TaskFormFocus::Status => state.cycle_status_backward(),
+                TaskFormFocus::Priority => state.cycle_priority_backward(),
+                _ => {}
+            },
+            KeyCode::Right => match state.focus {
+                TaskFormFocus::Status => state.cycle_status_forward(),
+                TaskFormFocus::Priority => state.cycle_priority_forward(),
+                _ => {}
+            },
+            KeyCode::Char(c) => match state.focus {
+                TaskFormFocus::Title => {
+                    state.title.push(c);
+                    state.error_message = None;
+                }
+                TaskFormFocus::Tags => {
+                    state.tags_input.push(c);
+                }
+                TaskFormFocus::Status => {
+                    if c == ' ' {
+                        state.cycle_status_forward();
+                    }
+                }
+                TaskFormFocus::Priority => {
+                    if c == ' ' {
+                        state.cycle_priority_forward();
+                    }
+                }
+                TaskFormFocus::Section => {
+                    state.section.push(c);
+                }
+                TaskFormFocus::Notes => {
+                    state.notes.push(c);
+                }
+                TaskFormFocus::SaveButton => {
+                    if c == ' ' {
+                        self.save_task_from_modal()?;
+                    }
+                }
+                TaskFormFocus::CancelButton => {
+                    if c == ' ' {
+                        self.view = AppView::TaskList;
+                    }
+                }
+            },
+            KeyCode::Backspace => match state.focus {
+                TaskFormFocus::Title => {
+                    state.title.pop();
+                    state.error_message = None;
+                }
+                TaskFormFocus::Tags => {
+                    state.tags_input.pop();
+                }
+                TaskFormFocus::Section => {
+                    state.section.pop();
+                }
+                TaskFormFocus::Notes => {
+                    state.notes.pop();
+                }
+                _ => {}
+            },
+            _ => {}
+        }
+
+        Ok(())
+    }
+
+    fn save_task_from_modal(&mut self) -> io::Result<()> {
+        let (task, is_edit) = match &self.view {
+            AppView::TaskModal(s) => {
+                if s.title.trim().is_empty() {
+                    if let AppView::TaskModal(ref mut modal_state) = self.view {
+                        modal_state.error_message = Some("Bitte gib einen Titel an!".to_string());
+                    }
+                    return Ok(());
+                }
+                (s.to_task(), s.task_id.is_some())
+            }
+            _ => return Ok(()),
+        };
+
+        if is_edit {
+            self.document.update_task(task);
+            self.status_message = Some("Aufgabe aktualisiert.".to_string());
+        } else {
+            let section = task.section.clone();
+            self.document.add_task(task, section.as_deref());
+            let tasks_len = self.document.tasks().len();
+            if tasks_len > 0 {
+                self.selected_task_index = tasks_len - 1;
+            }
+            self.status_message = Some("Neue Aufgabe erstellt.".to_string());
+        }
+
+        self.save_document()?;
+        self.view = AppView::TaskList;
+
+        Ok(())
+    }
+
+    fn handle_confirm_delete_key(&mut self, key: KeyEvent) -> io::Result<()> {
+        let state = match &mut self.view {
+            AppView::ConfirmDelete(s) => s,
+            _ => return Ok(()),
+        };
+
+        match key.code {
+            KeyCode::Esc | KeyCode::Char('q') => {
+                self.view = AppView::TaskList;
+            }
+            KeyCode::Tab | KeyCode::Left | KeyCode::Right => {
+                state.toggle_focus();
+            }
+            KeyCode::Enter => match state.focus {
+                ConfirmFocus::Confirm => {
+                    let task_id = state.task_id.clone();
+                    self.document.remove_task(&task_id);
+                    let task_count = self.document.tasks().len();
+                    if self.selected_task_index >= task_count && task_count > 0 {
+                        self.selected_task_index = task_count - 1;
+                    }
+                    self.save_document()?;
+                    self.status_message = Some("Aufgabe gelöscht.".to_string());
+                    self.view = AppView::TaskList;
+                }
+                ConfirmFocus::Cancel => {
+                    self.view = AppView::TaskList;
+                }
+            },
+            KeyCode::Char(' ') => match state.focus {
+                ConfirmFocus::Confirm => {
+                    let task_id = state.task_id.clone();
+                    self.document.remove_task(&task_id);
+                    let task_count = self.document.tasks().len();
+                    if self.selected_task_index >= task_count && task_count > 0 {
+                        self.selected_task_index = task_count - 1;
+                    }
+                    self.save_document()?;
+                    self.status_message = Some("Aufgabe gelöscht.".to_string());
+                    self.view = AppView::TaskList;
+                }
+                ConfirmFocus::Cancel => {
+                    self.view = AppView::TaskList;
+                }
+            },
             _ => {}
         }
 
@@ -194,142 +414,32 @@ impl App {
     }
 
     pub fn render(&self, frame: &mut Frame) {
+        // Base view: TaskList or Onboarding
         match &self.view {
             AppView::Onboarding(state) => {
                 onboarding::render(state, frame);
+                return;
             }
-            AppView::TaskList => {
-                self.render_task_list(frame);
+            AppView::TaskList | AppView::TaskModal(_) | AppView::ConfirmDelete(_) => {
+                render_main_view(
+                    &self.document,
+                    self.selected_task_index,
+                    self.tasks_file.as_deref(),
+                    self.status_message.as_deref(),
+                    frame,
+                );
             }
         }
-    }
 
-    fn render_task_list(&self, frame: &mut Frame) {
-        let area = frame.area();
-
-        let chunks = Layout::default()
-            .direction(Direction::Vertical)
-            .constraints([
-                Constraint::Length(3), // Header
-                Constraint::Min(5),    // Main content
-                Constraint::Length(1), // Status bar
-            ])
-            .split(area);
-
-        // 1. Header
-        let file_display = self
-            .tasks_file
-            .as_ref()
-            .map(|p| p.display().to_string())
-            .unwrap_or_else(|| "Keine Datei".to_string());
-
-        let header = Paragraph::new(Line::from(vec![
-            Span::styled(
-                " 🔮 TaskMage ",
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled("• ", Style::default().fg(Color::DarkGray)),
-            Span::styled(&file_display, Style::default().fg(Color::Yellow)),
-        ]))
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .border_type(BorderType::Rounded)
-                .border_style(Style::default().fg(Color::Cyan)),
-        );
-        frame.render_widget(header, chunks[0]);
-
-        // 2. Task list
-        let tasks = self.document.tasks();
-        let items: Vec<ListItem> = tasks
-            .iter()
-            .enumerate()
-            .map(|(i, task)| {
-                let is_selected = i == self.selected_task_index;
-                let check = if task.status.is_done() {
-                    "[✓]"
-                } else {
-                    "[ ]"
-                };
-                let check_style = if task.status.is_done() {
-                    Style::default().fg(Color::Green)
-                } else {
-                    Style::default().fg(Color::White)
-                };
-
-                let title_style = if is_selected {
-                    Style::default()
-                        .fg(Color::Yellow)
-                        .add_modifier(Modifier::BOLD)
-                } else if task.status.is_done() {
-                    Style::default().fg(Color::DarkGray)
-                } else {
-                    Style::default().fg(Color::White)
-                };
-
-                let mut spans = vec![
-                    Span::styled(format!(" {check} "), check_style),
-                    Span::styled(&task.title, title_style),
-                ];
-
-                for tag in &task.tags {
-                    spans.push(Span::raw(" "));
-                    spans.push(Span::styled(
-                        format!("#{tag}"),
-                        Style::default().fg(Color::Magenta),
-                    ));
-                }
-
-                if let Some(tag) = task.priority.as_tag() {
-                    let color = match task.priority {
-                        crate::domain::Priority::High => Color::Red,
-                        crate::domain::Priority::Medium => Color::Yellow,
-                        crate::domain::Priority::Low => Color::Blue,
-                        crate::domain::Priority::None => Color::DarkGray,
-                    };
-                    spans.push(Span::raw(" "));
-                    spans.push(Span::styled(
-                        tag,
-                        Style::default().fg(color).add_modifier(Modifier::BOLD),
-                    ));
-                }
-
-                let prefix = if is_selected { "▶" } else { " " };
-                let item_line = Line::from(
-                    std::iter::once(Span::styled(
-                        format!("{prefix} "),
-                        Style::default().fg(Color::Yellow),
-                    ))
-                    .chain(spans)
-                    .collect::<Vec<_>>(),
-                );
-
-                ListItem::new(item_line)
-            })
-            .collect();
-
-        let list_block = Block::default()
-            .title(format!(" Aufgaben ({}) ", tasks.len()))
-            .borders(Borders::ALL)
-            .border_type(BorderType::Rounded)
-            .border_style(Style::default().fg(Color::White));
-
-        let list = List::new(items).block(list_block);
-        frame.render_widget(list, chunks[1]);
-
-        // 3. Status bar
-        let status_text = self
-            .status_message
-            .as_deref()
-            .unwrap_or("[↑/↓/j/k] Navigieren | [Space] Abhaken | [q] Beenden");
-
-        let status = Paragraph::new(Line::from(vec![
-            Span::styled(" ", Style::default()),
-            Span::styled(status_text, Style::default().fg(Color::DarkGray)),
-        ]))
-        .alignment(Alignment::Left);
-        frame.render_widget(status, chunks[2]);
+        // Overlay Modals
+        match &self.view {
+            AppView::TaskModal(form_state) => {
+                task_modal::render(form_state, frame);
+            }
+            AppView::ConfirmDelete(confirm_state) => {
+                confirm_modal::render(confirm_state, frame);
+            }
+            _ => {}
+        }
     }
 }

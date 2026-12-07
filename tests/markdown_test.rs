@@ -10,13 +10,13 @@ fn test_parse_simple_tasks() {
 
     let t1 = doc.find_task("t-1").expect("task 1 not found");
     assert_eq!(t1.title, "Open task");
-    assert_eq!(t1.status, TaskStatus::Open);
+    assert_eq!(t1.status, TaskStatus::open());
     assert_eq!(t1.priority, Priority::None);
     assert!(t1.tags.is_empty());
 
     let t2 = doc.find_task("t-2").expect("task 2 not found");
     assert_eq!(t2.title, "Done task");
-    assert_eq!(t2.status, TaskStatus::Done);
+    assert_eq!(t2.status, TaskStatus::done());
 }
 
 #[test]
@@ -133,4 +133,22 @@ fn test_document_mutations() {
     assert!(doc.remove_task("1"));
     assert_eq!(doc.tasks().len(), 2);
     assert!(doc.find_task("1").is_none());
+}
+
+#[test]
+fn test_parse_and_serialize_custom_status() {
+    let md = "- [ ] Custom workflow task @status(\"In Umsetzung\") #dev !high <!-- id: t-99 -->\n";
+    let doc = parse(md);
+
+    let t = doc.find_task("t-99").expect("task t-99 not found");
+    assert_eq!(t.title, "Custom workflow task");
+    assert_eq!(t.status.as_str(), "In Umsetzung");
+    assert!(!t.status.is_done());
+
+    let serialized = serialize(&doc);
+    assert!(serialized.contains("@status(\"In Umsetzung\")"));
+
+    let doc2 = parse(&serialized);
+    let t2 = doc2.find_task("t-99").unwrap();
+    assert_eq!(t2.status.as_str(), "In Umsetzung");
 }

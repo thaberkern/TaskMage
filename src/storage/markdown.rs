@@ -10,6 +10,10 @@ static TASK_LINE_RE: LazyLock<Regex> = LazyLock::new(|| {
 static ID_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"<!--\s*id:\s*([^>]+?)\s*-->").expect("invalid id regex"));
 
+static STATUS_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"@status\((?:"([^"]+)"|'([^']+)'|([^\s\)]+))\)"#).expect("invalid status regex")
+});
+
 static PRIORITY_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?:^|\s)!(high|medium|med|low)\b").expect("invalid priority regex")
 });
@@ -56,19 +60,35 @@ pub fn parse(input: &str) -> Document {
             let status_char = &caps[2];
             let raw_content = &caps[3];
 
-            let status = if status_char == "x" || status_char == "X" {
-                TaskStatus::Done
+            // Extract Custom Status
+            let mut custom_status = None;
+            let without_status = if let Some(status_caps) = STATUS_RE.captures(raw_content) {
+                let name = status_caps
+                    .get(1)
+                    .or_else(|| status_caps.get(2))
+                    .or_else(|| status_caps.get(3))
+                    .map(|m| m.as_str().to_string());
+                custom_status = name;
+                STATUS_RE.replace_all(raw_content, "").to_string()
             } else {
-                TaskStatus::Open
+                raw_content.to_string()
+            };
+
+            let status = if let Some(st) = custom_status {
+                TaskStatus::new(st)
+            } else if status_char == "x" || status_char == "X" {
+                TaskStatus::done()
+            } else {
+                TaskStatus::open()
             };
 
             // Extract ID
             let mut id = String::new();
-            let without_id = if let Some(id_caps) = ID_RE.captures(raw_content) {
+            let without_id = if let Some(id_caps) = ID_RE.captures(&without_status) {
                 id = id_caps[1].trim().to_string();
-                ID_RE.replace_all(raw_content, "").to_string()
+                ID_RE.replace_all(&without_status, "").to_string()
             } else {
-                raw_content.to_string()
+                without_status
             };
 
             // Extract Priority
@@ -147,6 +167,12 @@ pub fn serialize(doc: &Document) -> String {
             DocumentItem::TaskItem(task) => {
                 let check = if task.status.is_done() { "x" } else { " " };
                 let mut line = format!("- [{check}] {}", task.title);
+
+                if task.status.as_str() != TaskStatus::OPEN
+                    && task.status.as_str() != TaskStatus::DONE
+                {
+                    line.push_str(&format!(" @status(\"{}\")", task.status.as_str()));
+                }
 
                 for tag in &task.tags {
                     let clean_tag = tag.strip_prefix('#').unwrap_or(tag);

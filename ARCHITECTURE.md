@@ -50,10 +50,10 @@ The codebase follows a modular clean-architecture design:
 
 ### ADR-003: Task Persistence in Markdown Format
 - **Decision**: Persist tasks directly into a `.md` Markdown file using GitHub-Flavored Markdown (GFM) task list syntax:
-  - `- [ ] Open task title #tag1 #tag2 !high <!-- id: t-1 -->`
-  - `- [x] Completed task title <!-- id: t-2 -->`
+  - `- [ ] Open task title @status("In Umsetzung") #tag1 #tag2 !high <!-- id: t-1 -->`
+  - `- [x] Completed task title @status("Erledigt") <!-- id: t-2 -->`
 - **Metadata Details**:
-  - **Status**: `- [ ]` (Open) and `- [x]` / `- [X]` (Done).
+  - **Status**: Standard GFM checkboxes (`- [ ]` / `- [x]`), enriched with `@status("<Status-Name>")` for granular custom workflows. Tasks without explicit `@status` default to `"Offen"` (for `- [ ]`) or `"Erledigt"` (for `- [x]`).
   - **Inline Tags**: Formatted as `#tag-name` within the task title line.
   - **Inline Priority**: Explicitly marked with `!high`, `!medium`, or `!low` (defaults to `None` if omitted).
   - **Task ID**: Stable, unique ID formatted as an invisible HTML comment at the end of the line: `<!-- id: <id> -->`.
@@ -63,19 +63,36 @@ The codebase follows a modular clean-architecture design:
 
 ### ADR-004: Local Directory Configuration & First-Start Onboarding
 - **Decision**: Store directory-specific settings in `.taskmage.toml` within the current working directory, with CLI override support.
+- **Configurable Workflow Statuses**:
+  - `.taskmage.toml` defines the available task statuses:
+    `statuses = ["In Planung", "Offen", "In Umsetzung", "In Test", "Erledigt"]`
+    `completed_status = "Erledigt"`
+  - Default generic set suggested during onboarding and modifiable in `.taskmage.toml` at any time.
 - **Behavior**:
   - **CLI Flag Override**: Running `taskmage --file <path>` (or `-f <path>`) directly targets the specified Markdown file, bypassing or overriding `.taskmage.toml`.
   - **First-Start Detection**: When launched without a CLI flag in a directory without `.taskmage.toml`, TaskMage detects the first-start state.
   - **Onboarding Workflow**: The TUI prompts for the desired Markdown file path/name (defaulting to `TASKS.md`).
   - **Template Initialization**: If the target Markdown file does not exist, TaskMage creates it populated with a structured starter template (header `# Aufgaben`, section `## Offen`, and a welcome task).
-  - **Config Persistence**: `.taskmage.toml` is written with `tasks_file = "<path>"`.
-  - **Subsequent Runs**: Automatically loads the configured file directly.
+  - **Config Persistence**: `.taskmage.toml` is written with `tasks_file` and the status workflow list.
+  - **Subsequent Runs**: Automatically loads the configured file and status settings.
 - **Status**: Accepted.
 
 ### ADR-005: Interactive UI Components & Navigation
-- **Decision**: Provide visual, modern UI elements:
-  - **Checkboxes**: Visual toggles (`[ ]` / `[✓]`) with spacebar toggle.
-  - **Color Highlights**: Priority badges (Red for High, Yellow for Medium, Blue/Gray for Low), Status indicators.
-  - **Modals & Forms**: Popups for creating/editing tasks with text input fields, dropdown select menus for priority/status, and interactive buttons (`[ Speichern ]`, `[ Abbrechen ]`).
-  - **Navigation**: Arrow keys and `Tab`/`Shift-Tab` for moving focus across buttons and fields; single-key shortcuts (`a` for Add, `e` for Edit, `d` for Delete, `q` for Quit).
+- **Decision**: Provide visual, modern TUI elements:
+  - **Main View Layout**: Two-pane split: 60% Task list (left) and 40% Task details (right).
+  - **Checkboxes**: Visual toggles (`[ ]` / `[✓]`) with Spacebar toggle and immediate auto-save.
+  - **Color Highlights**: Priority badges (Red for `!high`, Yellow for `!medium`, Blue for `!low`, DarkGray for `None`), Magenta for `#tags`, Cyan for UI framing.
+  - **Task Detail View**: Right pane renders full task details: Title, Status, Priority, Tags, Section, ID, and complete multiline notes.
+  - **Modals & Forms**:
+    - **Task Add/Edit Modal**: Floating popup with text fields for Title, Tags, Section, multiline Notes; horizontal badge/pill selector for Priority (`[ None ] [ Low ] [ Medium ] [ High ]`); and interactive action buttons (`[ Speichern ]`, `[ Abbrechen ]`).
+    - **Delete Confirmation Modal**: Safety prompt before removing a task.
+  - **Navigation & Shortcuts**:
+    - Arrow keys (`↑`/`↓` or `k`/`j`): List navigation.
+    - `Space`: Checkbox toggle.
+    - `a`: Add new task.
+    - `e`: Edit selected task.
+    - `d`: Delete selected task.
+    - `Tab` / `Shift-Tab`: Move focus between form fields and buttons.
+    - `Enter`: Submit form or confirm action.
+    - `Esc` / `q`: Close modal or quit application.
 - **Status**: Accepted.

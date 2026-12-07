@@ -6,22 +6,42 @@ use std::path::{Path, PathBuf};
 pub const CONFIG_FILE_NAME: &str = ".taskmage.toml";
 pub const DEFAULT_TASKS_FILE: &str = "TASKS.md";
 
+pub fn default_statuses() -> Vec<String> {
+    vec![
+        "In Planung".to_string(),
+        "Offen".to_string(),
+        "In Umsetzung".to_string(),
+        "In Test".to_string(),
+        "Erledigt".to_string(),
+    ]
+}
+
+pub fn default_completed_status() -> String {
+    "Erledigt".to_string()
+}
+
 pub const STARTER_TEMPLATE: &str = r#"# Aufgaben
 
 ## Offen
-- [ ] Erste Aufgabe in TaskMage ausprobieren #willkommen !medium <!-- id: t-welcome -->
-  Willkommen bei TaskMage! Nutze [Space] zum Abhaken, [a] für neue Aufgaben, [e] zum Bearbeiten und [q] zum Beenden.
+- [ ] Erste Aufgabe in TaskMage ausprobieren @status("In Umsetzung") #willkommen !medium <!-- id: t-welcome -->
+  Willkommen bei TaskMage! Nutze [Space] zum Abhaken, [s] zum Weiterschalten des Status, [a] für neue Aufgaben, [e] zum Bearbeiten und [q] zum Beenden.
 "#;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Config {
     pub tasks_file: String,
+    #[serde(default = "default_statuses")]
+    pub statuses: Vec<String>,
+    #[serde(default = "default_completed_status")]
+    pub completed_status: String,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
             tasks_file: DEFAULT_TASKS_FILE.to_string(),
+            statuses: default_statuses(),
+            completed_status: default_completed_status(),
         }
     }
 }
@@ -30,7 +50,15 @@ impl Config {
     pub fn new(tasks_file: impl Into<String>) -> Self {
         Self {
             tasks_file: tasks_file.into(),
+            statuses: default_statuses(),
+            completed_status: default_completed_status(),
         }
+    }
+
+    pub fn with_statuses(mut self, statuses: Vec<String>, completed: impl Into<String>) -> Self {
+        self.statuses = statuses;
+        self.completed_status = completed.into();
+        self
     }
 
     /// Check if `.taskmage.toml` exists in the specified directory.

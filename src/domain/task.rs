@@ -56,36 +56,87 @@ impl fmt::Display for Priority {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
-pub enum TaskStatus {
-    #[default]
-    Open,
-    Done,
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct TaskStatus(pub String);
+
+impl Default for TaskStatus {
+    fn default() -> Self {
+        Self("Offen".to_string())
+    }
 }
 
 impl TaskStatus {
-    pub fn is_done(&self) -> bool {
-        matches!(self, TaskStatus::Done)
+    pub const OPEN: &'static str = "Offen";
+    pub const DONE: &'static str = "Erledigt";
+
+    pub fn new(name: impl Into<String>) -> Self {
+        Self(name.into())
     }
 
-    pub fn is_open(&self) -> bool {
-        matches!(self, TaskStatus::Open)
+    pub fn open() -> Self {
+        Self(Self::OPEN.to_string())
+    }
+
+    pub fn done() -> Self {
+        Self(Self::DONE.to_string())
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    pub fn is_done(&self) -> bool {
+        self.0.eq_ignore_ascii_case("erledigt")
+            || self.0.eq_ignore_ascii_case("done")
+            || self.0.eq_ignore_ascii_case("completed")
+    }
+
+    pub fn is_done_with_target(&self, completed_status: &str) -> bool {
+        self.0.eq_ignore_ascii_case(completed_status)
     }
 
     pub fn toggle(&mut self) {
-        *self = match self {
-            TaskStatus::Open => TaskStatus::Done,
-            TaskStatus::Done => TaskStatus::Open,
+        if self.is_done() {
+            *self = Self::open();
+        } else {
+            *self = Self::done();
+        }
+    }
+
+    pub fn cycle(&mut self, available_statuses: &[String]) {
+        if available_statuses.is_empty() {
+            self.toggle();
+            return;
+        }
+
+        let current_pos = available_statuses
+            .iter()
+            .position(|s| s.eq_ignore_ascii_case(&self.0));
+
+        let next_pos = match current_pos {
+            Some(idx) => (idx + 1) % available_statuses.len(),
+            None => 0,
         };
+
+        *self = Self(available_statuses[next_pos].clone());
     }
 }
 
 impl fmt::Display for TaskStatus {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            TaskStatus::Open => write!(f, "Open"),
-            TaskStatus::Done => write!(f, "Done"),
-        }
+        write!(f, "{}", self.0)
+    }
+}
+
+impl From<&str> for TaskStatus {
+    fn from(s: &str) -> Self {
+        Self::new(s)
+    }
+}
+
+impl From<String> for TaskStatus {
+    fn from(s: String) -> Self {
+        Self(s)
     }
 }
 
@@ -105,7 +156,7 @@ impl Task {
         Self {
             id: String::new(),
             title: title.into(),
-            status: TaskStatus::Open,
+            status: TaskStatus::open(),
             priority: Priority::None,
             tags: Vec::new(),
             notes: String::new(),
@@ -145,5 +196,9 @@ impl Task {
 
     pub fn toggle(&mut self) {
         self.status.toggle();
+    }
+
+    pub fn cycle_status(&mut self, statuses: &[String]) {
+        self.status.cycle(statuses);
     }
 }

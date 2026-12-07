@@ -1,0 +1,462 @@
+use crate::domain::{Priority, Task, TaskStatus};
+use ratatui::{
+    Frame,
+    layout::{Alignment, Constraint, Direction, Layout, Rect},
+    style::{Color, Modifier, Style},
+    text::{Line, Span},
+    widgets::{Block, BorderType, Borders, Clear, Paragraph},
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TaskFormFocus {
+    Title,
+    Tags,
+    Status,
+    Priority,
+    Section,
+    Notes,
+    SaveButton,
+    CancelButton,
+}
+
+impl TaskFormFocus {
+    pub fn next(self) -> Self {
+        match self {
+            Self::Title => Self::Tags,
+            Self::Tags => Self::Status,
+            Self::Status => Self::Priority,
+            Self::Priority => Self::Section,
+            Self::Section => Self::Notes,
+            Self::Notes => Self::SaveButton,
+            Self::SaveButton => Self::CancelButton,
+            Self::CancelButton => Self::Title,
+        }
+    }
+
+    pub fn prev(self) -> Self {
+        match self {
+            Self::Title => Self::CancelButton,
+            Self::Tags => Self::Title,
+            Self::Status => Self::Tags,
+            Self::Priority => Self::Status,
+            Self::Section => Self::Priority,
+            Self::Notes => Self::Section,
+            Self::SaveButton => Self::Notes,
+            Self::CancelButton => Self::SaveButton,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct TaskFormState {
+    pub task_id: Option<String>,
+    pub selected_status: String,
+    pub available_statuses: Vec<String>,
+    pub title: String,
+    pub tags_input: String,
+    pub priority: Priority,
+    pub section: String,
+    pub notes: String,
+    pub focus: TaskFormFocus,
+    pub error_message: Option<String>,
+}
+
+impl TaskFormState {
+    pub fn for_new_task(statuses: Vec<String>) -> Self {
+        let initial_status = statuses
+            .get(1) // Usually "Offen"
+            .or_else(|| statuses.first())
+            .cloned()
+            .unwrap_or_else(|| "Offen".to_string());
+
+        Self {
+            task_id: None,
+            selected_status: initial_status,
+            available_statuses: statuses,
+            title: String::new(),
+            tags_input: String::new(),
+            priority: Priority::None,
+            section: String::new(),
+            notes: String::new(),
+            focus: TaskFormFocus::Title,
+            error_message: None,
+        }
+    }
+
+    pub fn for_edit_task(task: &Task, statuses: Vec<String>) -> Self {
+        let tags_str = task
+            .tags
+            .iter()
+            .map(|t| {
+                if t.starts_with('#') {
+                    t.clone()
+                } else {
+                    format!("#{t}")
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
+
+        Self {
+            task_id: Some(task.id.clone()),
+            selected_status: task.status.to_string(),
+            available_statuses: statuses,
+            title: task.title.clone(),
+            tags_input: tags_str,
+            priority: task.priority,
+            section: task.section.clone().unwrap_or_default(),
+            notes: task.notes.clone(),
+            focus: TaskFormFocus::Title,
+            error_message: None,
+        }
+    }
+
+    pub fn to_task(&self) -> Task {
+        let clean_tags: Vec<String> = self
+            .tags_input
+            .split(&[' ', ','][..])
+            .map(|s| s.trim().trim_start_matches('#').to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+
+        let mut task = Task::new(&self.title)
+            .with_status(TaskStatus::new(&self.selected_status))
+            .with_priority(self.priority)
+            .with_tags(clean_tags)
+            .with_notes(&self.notes);
+
+        if let Some(id) = &self.task_id {
+            task = task.with_id(id);
+        }
+
+        if !self.section.trim().is_empty() {
+            task = task.with_section(&self.section);
+        }
+
+        task
+    }
+
+    pub fn cycle_status_forward(&mut self) {
+        if self.available_statuses.is_empty() {
+            return;
+        }
+        let pos = self
+            .available_statuses
+            .iter()
+            .position(|s| s.eq_ignore_ascii_case(&self.selected_status));
+        let next_pos = match pos {
+            Some(i) => (i + 1) % self.available_statuses.len(),
+            None => 0,
+        };
+        self.selected_status = self.available_statuses[next_pos].clone();
+    }
+
+    pub fn cycle_status_backward(&mut self) {
+        if self.available_statuses.is_empty() {
+            return;
+        }
+        let pos = self
+            .available_statuses
+            .iter()
+            .position(|s| s.eq_ignore_ascii_case(&self.selected_status));
+        let prev_pos = match pos {
+            Some(0) | None => self.available_statuses.len() - 1,
+            Some(i) => i - 1,
+        };
+        self.selected_status = self.available_statuses[prev_pos].clone();
+    }
+
+    pub fn cycle_priority_forward(&mut self) {
+        self.priority = match self.priority {
+            Priority::None => Priority::Low,
+            Priority::Low => Priority::Medium,
+            Priority::Medium => Priority::High,
+            Priority::High => Priority::None,
+        };
+    }
+
+    pub fn cycle_priority_backward(&mut self) {
+        self.priority = match self.priority {
+            Priority::None => Priority::High,
+            Priority::Low => Priority::None,
+            Priority::Medium => Priority::Low,
+            Priority::High => Priority::Medium,
+        };
+    }
+}
+
+pub fn render(state: &TaskFormState, frame: &mut Frame) {
+    let area = frame.area();
+
+    let popup_width = 76.min(area.width.saturating_sub(4));
+    let popup_height = 26.min(area.height.saturating_sub(2));
+
+    let x = (area.width.saturating_sub(popup_width)) / 2;
+    let y = (area.height.saturating_sub(popup_height)) / 2;
+    let popup_area = Rect::new(x, y, popup_width, popup_height);
+
+    frame.render_widget(Clear, popup_area);
+
+    let modal_title = if state.task_id.is_some() {
+        " ✏️ Aufgabe bearbeiten "
+    } else {
+        " ➕ Neue Aufgabe erstellen "
+    };
+
+    let main_block = Block::default()
+        .title(Line::from(vec![Span::styled(
+            modal_title,
+            Style::default()
+                .fg(Color::Cyan)
+                .add_modifier(Modifier::BOLD),
+        )]))
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(Color::Cyan));
+
+    frame.render_widget(main_block, popup_area);
+
+    let inner_chunks = Layout::default()
+        .direction(Direction::Vertical)
+        .margin(1)
+        .constraints([
+            Constraint::Length(3), // Title
+            Constraint::Length(3), // Tags
+            Constraint::Length(3), // Status pills
+            Constraint::Length(3), // Priority pills
+            Constraint::Length(3), // Section
+            Constraint::Min(3),    // Notes
+            Constraint::Length(1), // Error line
+            Constraint::Length(3), // Action buttons
+        ])
+        .split(popup_area);
+
+    // 1. Title
+    render_input_field(
+        "Titel (erforderlich)",
+        &state.title,
+        state.focus == TaskFormFocus::Title,
+        inner_chunks[0],
+        frame,
+    );
+
+    // 2. Tags
+    render_input_field(
+        "Tags (z.B. #backend #bug)",
+        &state.tags_input,
+        state.focus == TaskFormFocus::Tags,
+        inner_chunks[1],
+        frame,
+    );
+
+    // 3. Status Pills
+    render_status_pills(
+        &state.selected_status,
+        &state.available_statuses,
+        state.focus == TaskFormFocus::Status,
+        inner_chunks[2],
+        frame,
+    );
+
+    // 4. Priority Pills
+    render_priority_pills(
+        state.priority,
+        state.focus == TaskFormFocus::Priority,
+        inner_chunks[3],
+        frame,
+    );
+
+    // 5. Section
+    render_input_field(
+        "Abschnitt / Sektion (optional)",
+        &state.section,
+        state.focus == TaskFormFocus::Section,
+        inner_chunks[4],
+        frame,
+    );
+
+    // 6. Notes
+    render_input_field(
+        "Notizen / Beschreibung",
+        &state.notes,
+        state.focus == TaskFormFocus::Notes,
+        inner_chunks[5],
+        frame,
+    );
+
+    // 7. Error line / Hints
+    if let Some(err) = &state.error_message {
+        let err_p = Paragraph::new(Line::from(Span::styled(
+            err,
+            Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
+        )));
+        frame.render_widget(err_p, inner_chunks[6]);
+    } else {
+        let hint_p = Paragraph::new(Line::from(vec![
+            Span::styled("[Tab]", Style::default().fg(Color::Cyan)),
+            Span::styled(" Wechseln  ", Style::default().fg(Color::DarkGray)),
+            Span::styled("[←/→/Space]", Style::default().fg(Color::Cyan)),
+            Span::styled(
+                " Status/Priorität wählen  ",
+                Style::default().fg(Color::DarkGray),
+            ),
+            Span::styled("[Enter]", Style::default().fg(Color::Cyan)),
+            Span::styled(" Speichern", Style::default().fg(Color::DarkGray)),
+        ]))
+        .alignment(Alignment::Center);
+        frame.render_widget(hint_p, inner_chunks[6]);
+    }
+
+    // 8. Buttons
+    let btn_chunks = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
+        .split(inner_chunks[7]);
+
+    let save_style = if state.focus == TaskFormFocus::SaveButton {
+        Style::default()
+            .fg(Color::Black)
+            .bg(Color::Green)
+            .add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(Color::Green)
+    };
+
+    let save_btn = Paragraph::new(Line::from(" [ Speichern ] "))
+        .alignment(Alignment::Center)
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(save_style),
+        );
+    frame.render_widget(save_btn, btn_chunks[0]);
+
+    let cancel_style = if state.focus == TaskFormFocus::CancelButton {
+        Style::default()
+            .fg(Color::Black)
+            .bg(Color::Red)
+            .add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(Color::Red)
+    };
+
+    let cancel_btn = Paragraph::new(Line::from(" [ Abbrechen ] "))
+        .alignment(Alignment::Center)
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(cancel_style),
+        );
+    frame.render_widget(cancel_btn, btn_chunks[1]);
+}
+
+fn render_input_field(title: &str, value: &str, is_focused: bool, area: Rect, frame: &mut Frame) {
+    let border_color = if is_focused {
+        Color::Yellow
+    } else {
+        Color::DarkGray
+    };
+    let block = Block::default()
+        .title(format!(" {title} "))
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(border_color));
+
+    let cursor = if is_focused { "▏" } else { "" };
+    let text = format!("{value}{cursor}");
+    let p = Paragraph::new(text).block(block);
+    frame.render_widget(p, area);
+}
+
+fn render_status_pills(
+    current_status: &str,
+    available: &[String],
+    is_focused: bool,
+    area: Rect,
+    frame: &mut Frame,
+) {
+    let border_color = if is_focused {
+        Color::Yellow
+    } else {
+        Color::DarkGray
+    };
+    let block = Block::default()
+        .title(" Status (Auswahl mit [←/→/Space]) ")
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(border_color));
+
+    let spans: Vec<Span> = available
+        .iter()
+        .flat_map(|st| {
+            let is_active = st.eq_ignore_ascii_case(current_status);
+            let style = if is_active {
+                Style::default()
+                    .fg(Color::Black)
+                    .bg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD)
+            } else {
+                Style::default().fg(Color::Cyan)
+            };
+
+            vec![
+                Span::raw(" "),
+                Span::styled(format!("[ {st} ]"), style),
+                Span::raw(" "),
+            ]
+        })
+        .collect();
+
+    let p = Paragraph::new(Line::from(spans))
+        .alignment(Alignment::Center)
+        .block(block);
+    frame.render_widget(p, area);
+}
+
+fn render_priority_pills(current_pri: Priority, is_focused: bool, area: Rect, frame: &mut Frame) {
+    let border_color = if is_focused {
+        Color::Yellow
+    } else {
+        Color::DarkGray
+    };
+    let block = Block::default()
+        .title(" Priorität (Auswahl mit [←/→/Space]) ")
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(border_color));
+
+    let pills = [
+        (Priority::None, " None ", Color::DarkGray),
+        (Priority::Low, " Low ", Color::Blue),
+        (Priority::Medium, " Medium ", Color::Yellow),
+        (Priority::High, " High ", Color::Red),
+    ];
+
+    let spans: Vec<Span> = pills
+        .iter()
+        .flat_map(|(pri, label, col)| {
+            let is_active = *pri == current_pri;
+            let style = if is_active {
+                Style::default()
+                    .fg(Color::Black)
+                    .bg(*col)
+                    .add_modifier(Modifier::BOLD)
+            } else {
+                Style::default().fg(*col)
+            };
+
+            vec![
+                Span::raw(" "),
+                Span::styled(format!("[{label}]"), style),
+                Span::raw(" "),
+            ]
+        })
+        .collect();
+
+    let p = Paragraph::new(Line::from(spans))
+        .alignment(Alignment::Center)
+        .block(block);
+    frame.render_widget(p, area);
+}

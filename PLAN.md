@@ -1,7 +1,7 @@
 # TaskMage Implementation Plan
 
 ## Current Status
-- **Active Phase**: Phase 4 (Interactive UI Components & Features)
+- **Active Phase**: Phase 5 (Open-Source-Dokumentation, Installation & Lizenzierung)
 - **Last Updated**: 2026-12-07
 
 ---
@@ -60,22 +60,47 @@
 - [x] Prompt user for Git commit approval for Phase 3
 
 ### Phase 4: Interactive UI Components & Features
-- [ ] Implement main view layout:
-  - Two-pane layout: Task list (left) and Task detail viewer (right)
-  - Status bar showing active file and keyboard shortcuts
-- [ ] Implement interactive Task List widget:
-  - Visual checkboxes (`[ ]` / `[✓]`) with Space toggle
-  - Priority color badges and tags
-  - Scrollable list with arrow key navigation
-- [ ] Implement Task Create / Edit Modal:
-  - Text input fields (title, notes)
-  - Dropdown / select widget for priority and status
-  - Interactive Action Buttons: `[ Speichern ]` and `[ Abbrechen ]` with Tab/Enter focus
-- [ ] Implement Delete confirmation modal
-- [ ] Verify with tests and prompt user for Git commit
+- [x] Extend domain model and config for customizable workflow statuses:
+  - Default generic set: `["In Planung", "Offen", "In Umsetzung", "In Test", "Erledigt"]`
+  - Persistence in `.taskmage.toml` (`statuses`, `completed_status`)
+  - Markdown syntax: `- [ ] Title @status("In Umsetzung")`
+- [x] Implement two-pane 60/40 layout in `src/ui/task_list.rs`:
+  - 60% Left pane: task list with checkboxes, status tags, tags, priority badges, scroll state
+  - 40% Right pane: detailed task inspector (title, status, priority, section, tags, notes)
+- [x] Implement Task Create / Edit Modal in `src/ui/task_modal.rs`:
+  - Title input field
+  - Tags input field
+  - Status selector pill/dropdown based on configured statuses
+  - Horizontal Priority pill/badge selector (`[ None ] [ Low ] [ Medium ] [ High ]`)
+  - Section input field
+  - Multiline Notes input field
+  - Action buttons (`[ Speichern ]`, `[ Abbrechen ]`)
+- [x] Implement Delete Confirmation Modal in `src/ui/confirm_modal.rs`
+- [x] Wire up state machine actions in `src/app.rs`:
+  - Add task (`a`)
+  - Edit task (`e`)
+  - Delete task (`d` -> confirm modal)
+  - Toggle / cycle task status (`Space` / `s`)
+  - Focus switching (`Tab`/`Shift-Tab`) in modals
+- [x] Write tests for task modal state, field mutations, status workflow, and deletion in `tests/app_test.rs`
+- [x] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
+- [x] Prompt user for Git commit approval for Phase 4
 
-### Phase 5: Verification, Polish & Documentation
-- [ ] Run full verification suite: `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`
-- [ ] Validate end-to-end user workflows:
-  - Fresh directory onboarding -> Create task -> Toggle checkbox -> Edit task -> Save -> Re-open
+### Phase 5: Open-Source-Dokumentation, Installation & Lizenzierung
+- [ ] Add dual-licensing files (`LICENSE-MIT` and `LICENSE-APACHE`)
+- [ ] Enrich `Cargo.toml` package metadata (license, repository, description, keywords, categories)
+- [ ] Create comprehensive `README.md` for GitHub:
+  - Overview, visual design, and core feature highlights
+  - Detailed installation instructions for macOS and Linux (Cargo & source build)
+  - Quickstart guide and first-start onboarding explanation
+  - CLI usage and options (`--file <path>`)
+  - Full keyboard shortcuts reference table
+  - Markdown storage format specification (GFM task lists, `@status`, `!priority`, `#tags`, `<!-- id -->`)
+  - Open source license note
+- [ ] Verify build and formatting (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
+- [ ] Prompt user for Git commit approval for Phase 5
+
+### Phase 6: Final Verification, Polish & Release Readiness
+- [ ] Run complete test suite and linters across the entire workspace
+- [ ] Validate end-to-end user workflows
 - [ ] Prompt user for final Git commit
