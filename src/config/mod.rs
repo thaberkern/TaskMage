@@ -1,4 +1,5 @@
 use crate::i18n::{Language, LanguageChoice};
+use crate::ui::theme::ThemeMode;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io;
@@ -69,14 +70,14 @@ pub const STARTER_TEMPLATE_DE: &str = r#"# Aufgaben
 
 ## Offen
 - [ ] Erste Aufgabe in TaskMage ausprobieren @status("In Umsetzung") #willkommen !medium <!-- id: t-welcome -->
-  Willkommen bei TaskMage! Nutze [Space] zum Abhaken, [s] zum Weiterschalten des Status, [a] für neue Aufgaben, [e] zum Bearbeiten und [q] zum Beenden.
+  Nutze [Space] zum Abhaken, [s] zum Weiterschalten des Status, [a] für neue Aufgaben, [e] zum Bearbeiten und [q] zum Beenden.
 "#;
 
 pub const STARTER_TEMPLATE_EN: &str = r#"# Tasks
 
 ## To Do
 - [ ] Try out your first task in TaskMage @status("In Progress") #welcome !medium <!-- id: t-welcome -->
-  Welcome to TaskMage! Use [Space] to check off, [s] to cycle status, [a] to add tasks, [e] to edit, and [q] to quit.
+  Use [Space] to check off, [s] to cycle status, [a] to add tasks, [e] to edit, and [q] to quit.
 "#;
 
 pub fn starter_template_for_lang(lang: Language) -> &'static str {
@@ -99,6 +100,8 @@ pub struct Config {
     pub layout: ListLayout,
     #[serde(default)]
     pub language: LanguageChoice,
+    #[serde(default)]
+    pub theme: ThemeMode,
 }
 
 impl Default for Config {
@@ -110,6 +113,7 @@ impl Default for Config {
             completed_status: default_completed_status_for_lang(lang),
             layout: ListLayout::default(),
             language: LanguageChoice::default(),
+            theme: ThemeMode::default(),
         }
     }
 }
@@ -123,6 +127,7 @@ impl Config {
             completed_status: default_completed_status_for_lang(lang),
             layout: ListLayout::default(),
             language: LanguageChoice::default(),
+            theme: ThemeMode::default(),
         }
     }
 
@@ -139,6 +144,11 @@ impl Config {
 
     pub fn with_language(mut self, language: LanguageChoice) -> Self {
         self.language = language;
+        self
+    }
+
+    pub fn with_theme(mut self, theme: ThemeMode) -> Self {
+        self.theme = theme;
         self
     }
 

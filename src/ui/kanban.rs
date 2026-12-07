@@ -1,5 +1,6 @@
 use crate::domain::{Document, Priority, Task};
 use crate::i18n::Messages;
+use crate::ui::theme::{Theme, ThemeMode};
 use ratatui::{
     Frame,
     layout::{Alignment, Constraint, Direction, Layout, Rect},
@@ -18,6 +19,7 @@ pub struct KanbanContext<'a> {
     pub tasks_file: Option<&'a Path>,
     pub status_message: Option<&'a str>,
     pub messages: &'a Messages,
+    pub theme: &'a Theme,
 }
 
 pub fn render_kanban_board(ctx: KanbanContext<'_>, frame: &mut Frame) {
@@ -33,7 +35,7 @@ pub fn render_kanban_board(ctx: KanbanContext<'_>, frame: &mut Frame) {
         .split(area);
 
     // 1. Header with Tab Bar
-    render_header(ctx.tasks_file, ctx.messages, frame, chunks[0]);
+    render_header(ctx.tasks_file, ctx.messages, ctx.theme, frame, chunks[0]);
 
     // 2. Kanban Columns
     if ctx.statuses.is_empty() {
@@ -42,19 +44,12 @@ pub fn render_kanban_board(ctx: KanbanContext<'_>, frame: &mut Frame) {
             .block(
                 Block::default()
                     .borders(Borders::ALL)
-                    .border_type(BorderType::Rounded),
+                    .border_type(BorderType::Rounded)
+                    .border_style(Style::default().fg(ctx.theme.border)),
             );
         frame.render_widget(empty_p, chunks[1]);
     } else {
-        render_columns(
-            ctx.document,
-            ctx.statuses,
-            ctx.completed_status,
-            ctx.selected_col,
-            ctx.selected_row,
-            chunks[1],
-            frame,
-        );
+        render_columns(&ctx, chunks[1], frame);
     }
 
     // 3. Dedicated Footer
@@ -62,22 +57,22 @@ pub fn render_kanban_board(ctx: KanbanContext<'_>, frame: &mut Frame) {
         .title(" ⌨️ Shortcuts ")
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(Color::DarkGray));
+        .border_style(Style::default().fg(ctx.theme.border));
 
     let footer_line = if let Some(msg) = ctx.status_message {
         Line::from(vec![
-            Span::styled(" ℹ️  ", Style::default().fg(Color::Cyan)),
+            Span::styled(" ℹ️  ", Style::default().fg(ctx.theme.primary)),
             Span::styled(
                 msg,
                 Style::default()
-                    .fg(Color::White)
+                    .fg(ctx.theme.text)
                     .add_modifier(Modifier::BOLD),
             ),
         ])
     } else {
         Line::from(vec![Span::styled(
             ctx.messages.footer_shortcuts_kanban(),
-            Style::default().fg(Color::Gray),
+            Style::default().fg(ctx.theme.text),
         )])
     };
 
@@ -87,53 +82,56 @@ pub fn render_kanban_board(ctx: KanbanContext<'_>, frame: &mut Frame) {
     frame.render_widget(footer, chunks[2]);
 }
 
-fn render_header(tasks_file: Option<&Path>, messages: &Messages, frame: &mut Frame, area: Rect) {
+fn render_header(
+    tasks_file: Option<&Path>,
+    messages: &Messages,
+    theme: &Theme,
+    frame: &mut Frame,
+    area: Rect,
+) {
     let file_display = tasks_file
         .map(|p| p.display().to_string())
         .unwrap_or_else(|| messages.header_no_file().to_string());
+
+    let (active_tab_fg, active_tab_bg) = match theme.mode {
+        ThemeMode::Dark => (Color::Black, theme.accent),
+        ThemeMode::Light => (Color::White, theme.primary),
+    };
 
     let header_line = Line::from(vec![
         Span::styled(
             format!(" 🔮 TaskMage v{} ", env!("CARGO_PKG_VERSION")),
             Style::default()
-                .fg(Color::Cyan)
+                .fg(theme.primary)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::styled(" • ", Style::default().fg(Color::DarkGray)),
+        Span::styled(" • ", Style::default().fg(theme.text_muted)),
         // Tab 1: List (inactive)
-        Span::styled(messages.tab_list(), Style::default().fg(Color::Gray)),
+        Span::styled(messages.tab_list(), Style::default().fg(theme.text_muted)),
         Span::raw(" "),
         // Tab 2: Kanban (active)
         Span::styled(
             messages.tab_kanban(),
             Style::default()
-                .fg(Color::Black)
-                .bg(Color::Yellow)
+                .fg(active_tab_fg)
+                .bg(active_tab_bg)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::styled(" • ", Style::default().fg(Color::DarkGray)),
-        Span::styled(&file_display, Style::default().fg(Color::Yellow)),
+        Span::styled(" • ", Style::default().fg(theme.text_muted)),
+        Span::styled(&file_display, Style::default().fg(theme.accent)),
     ]);
 
     let header = Paragraph::new(header_line).block(
         Block::default()
             .borders(Borders::ALL)
             .border_type(BorderType::Rounded)
-            .border_style(Style::default().fg(Color::Cyan)),
+            .border_style(Style::default().fg(theme.primary)),
     );
     frame.render_widget(header, area);
 }
 
-fn render_columns(
-    document: &Document,
-    statuses: &[String],
-    completed_status: &str,
-    selected_col: usize,
-    selected_row: usize,
-    area: Rect,
-    frame: &mut Frame,
-) {
-    let col_count = statuses.len();
+fn render_columns(ctx: &KanbanContext<'_>, area: Rect, frame: &mut Frame) {
+    let col_count = ctx.statuses.len();
     let constraints: Vec<Constraint> = (0..col_count)
         .map(|_| Constraint::Ratio(1, col_count as u32))
         .collect();
@@ -143,54 +141,37 @@ fn render_columns(
         .constraints(constraints)
         .split(area);
 
-    let all_tasks = document.tasks();
+    let all_tasks = ctx.document.tasks();
 
-    for (col_idx, status_name) in statuses.iter().enumerate() {
-        let is_col_focused = col_idx == selected_col;
+    for (col_idx, status_name) in ctx.statuses.iter().enumerate() {
+        let is_col_focused = col_idx == ctx.selected_col;
 
         // Filter tasks that belong to this column
         let mut col_tasks: Vec<&Task> = all_tasks
             .iter()
-            .filter(|t| {
-                if t.status.as_str().eq_ignore_ascii_case(status_name) {
-                    true
-                } else if status_name.eq_ignore_ascii_case("erledigt")
-                    || status_name.eq_ignore_ascii_case("done")
-                {
-                    t.status.is_done()
-                } else if status_name.eq_ignore_ascii_case("offen")
-                    || status_name.eq_ignore_ascii_case("to do")
-                {
-                    !t.status.is_done()
-                        && !statuses
-                            .iter()
-                            .any(|s| s.eq_ignore_ascii_case(t.status.as_str()))
-                } else {
-                    false
-                }
-            })
+            .filter(|t| t.status.as_str().eq_ignore_ascii_case(status_name))
             .copied()
             .collect();
 
         col_tasks.sort_by_key(|t| t.sort_key());
 
         let border_color = if is_col_focused {
-            Color::Yellow
+            ctx.theme.border_focused
         } else {
-            Color::DarkGray
+            ctx.theme.border
         };
 
-        let is_completed_col = status_name.eq_ignore_ascii_case(completed_status);
+        let is_completed_col = status_name.eq_ignore_ascii_case(ctx.completed_status);
         let title_style = if is_completed_col {
             Style::default()
-                .fg(Color::Green)
+                .fg(ctx.theme.success)
                 .add_modifier(Modifier::BOLD)
         } else if is_col_focused {
             Style::default()
-                .fg(Color::Yellow)
+                .fg(ctx.theme.accent)
                 .add_modifier(Modifier::BOLD)
         } else {
-            Style::default().fg(Color::White)
+            Style::default().fg(ctx.theme.text)
         };
 
         let col_title = format!(" {} ({}) ", status_name, col_tasks.len());
@@ -205,28 +186,30 @@ fn render_columns(
             .iter()
             .enumerate()
             .map(|(row_idx, task)| {
-                let is_card_focused = is_col_focused && row_idx == selected_row;
+                let is_card_focused = is_col_focused && row_idx == ctx.selected_row;
 
                 let card_title_style = if is_card_focused {
-                    Style::default()
-                        .fg(Color::Black)
-                        .bg(Color::Yellow)
-                        .add_modifier(Modifier::BOLD)
-                } else if task.status.is_done() {
-                    Style::default().fg(Color::DarkGray)
+                    match ctx.theme.mode {
+                        ThemeMode::Dark => Style::default()
+                            .fg(Color::Black)
+                            .bg(ctx.theme.accent)
+                            .add_modifier(Modifier::BOLD),
+                        ThemeMode::Light => Style::default()
+                            .fg(Color::Black)
+                            .bg(Color::Rgb(254, 225, 125))
+                            .add_modifier(Modifier::BOLD),
+                    }
+                } else if task.completed {
+                    Style::default().fg(ctx.theme.text_muted)
                 } else {
-                    Style::default().fg(Color::White)
+                    Style::default().fg(ctx.theme.text)
                 };
 
-                let check = if task.status.is_done() {
-                    "[✓]"
+                let check = if task.completed { "[✓]" } else { "[ ]" };
+                let check_style = if task.completed {
+                    Style::default().fg(ctx.theme.success)
                 } else {
-                    "[ ]"
-                };
-                let check_style = if task.status.is_done() {
-                    Style::default().fg(Color::Green)
-                } else {
-                    Style::default().fg(Color::White)
+                    Style::default().fg(ctx.theme.text)
                 };
 
                 // Line 1: Checkbox & Title
@@ -240,23 +223,23 @@ fn render_columns(
                 if let Some(due) = &task.due_date {
                     meta_spans.push(Span::styled(
                         format!("📅 {due} "),
-                        Style::default().fg(Color::Yellow),
+                        Style::default().fg(ctx.theme.warning),
                     ));
                 }
 
                 for tag in &task.tags {
                     meta_spans.push(Span::styled(
                         format!("#{tag} "),
-                        Style::default().fg(Color::Magenta),
+                        Style::default().fg(ctx.theme.tag),
                     ));
                 }
 
                 if let Some(pri_tag) = task.priority.as_tag() {
                     let pri_color = match task.priority {
-                        Priority::High => Color::Red,
-                        Priority::Medium => Color::Yellow,
-                        Priority::Low => Color::Blue,
-                        Priority::None => Color::DarkGray,
+                        Priority::High => ctx.theme.priority_high,
+                        Priority::Medium => ctx.theme.priority_medium,
+                        Priority::Low => ctx.theme.priority_low,
+                        Priority::None => ctx.theme.priority_none,
                     };
                     meta_spans.push(Span::styled(
                         pri_tag,

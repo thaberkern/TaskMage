@@ -52,7 +52,12 @@ impl OnboardingState {
     }
 }
 
-pub fn render(state: &OnboardingState, messages: &crate::i18n::Messages, frame: &mut Frame) {
+pub fn render(
+    state: &OnboardingState,
+    messages: &crate::i18n::Messages,
+    theme: &crate::ui::theme::Theme,
+    frame: &mut Frame,
+) {
     let area = frame.area();
 
     // Center popup calculation
@@ -70,17 +75,14 @@ pub fn render(state: &OnboardingState, messages: &crate::i18n::Messages, frame: 
             Span::styled(
                 format!(" ✨ TaskMage v{} ", env!("CARGO_PKG_VERSION")),
                 Style::default()
-                    .fg(Color::Cyan)
+                    .fg(theme.primary)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::styled(
-                messages.onboarding_title(),
-                Style::default().fg(Color::White),
-            ),
+            Span::styled(messages.onboarding_title(), Style::default().fg(theme.text)),
         ]))
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(Color::Cyan));
+        .border_style(Style::default().fg(theme.primary));
 
     frame.render_widget(main_block, popup_area);
 
@@ -97,10 +99,13 @@ pub fn render(state: &OnboardingState, messages: &crate::i18n::Messages, frame: 
 
     // 1. Description
     let desc = Paragraph::new(vec![
-        Line::from(Span::raw(messages.onboarding_desc_1())),
+        Line::from(Span::styled(
+            messages.onboarding_desc_1(),
+            Style::default().fg(theme.text),
+        )),
         Line::from(Span::styled(
             messages.onboarding_desc_2(),
-            Style::default().fg(Color::Gray),
+            Style::default().fg(theme.text_muted),
         )),
     ])
     .alignment(Alignment::Left);
@@ -108,9 +113,9 @@ pub fn render(state: &OnboardingState, messages: &crate::i18n::Messages, frame: 
 
     // 2. Input box
     let input_border_color = if state.focus == OnboardingFocus::Input {
-        Color::Yellow
+        theme.border_focused
     } else {
-        Color::DarkGray
+        theme.border
     };
 
     let input_block = Block::default()
@@ -122,17 +127,17 @@ pub fn render(state: &OnboardingState, messages: &crate::i18n::Messages, frame: 
     let cursor_style = if state.focus == OnboardingFocus::Input {
         Style::default().fg(Color::Black).bg(Color::Yellow)
     } else {
-        Style::default().fg(Color::White)
+        Style::default().fg(theme.text)
     };
 
     let display_text = if state.input.is_empty() && state.focus != OnboardingFocus::Input {
         Line::from(Span::styled(
             "z.B. TASKS.md",
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(theme.text_muted),
         ))
     } else {
         Line::from(vec![
-            Span::styled(&state.input, Style::default().fg(Color::White)),
+            Span::styled(&state.input, Style::default().fg(theme.text)),
             if state.focus == OnboardingFocus::Input {
                 Span::styled(" ", cursor_style)
             } else {
@@ -148,18 +153,20 @@ pub fn render(state: &OnboardingState, messages: &crate::i18n::Messages, frame: 
     if let Some(err) = &state.error_message {
         let err_line = Paragraph::new(Line::from(Span::styled(
             err,
-            Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
+            Style::default()
+                .fg(theme.error)
+                .add_modifier(Modifier::BOLD),
         )));
         frame.render_widget(err_line, inner_chunks[2]);
     } else {
         let hint_line = Paragraph::new(Line::from(vec![
-            Span::styled("Navigation: ", Style::default().fg(Color::DarkGray)),
-            Span::styled("[Tab]", Style::default().fg(Color::Cyan)),
-            Span::styled(" Fokus wechseln  ", Style::default().fg(Color::DarkGray)),
-            Span::styled("[Enter]", Style::default().fg(Color::Cyan)),
-            Span::styled(" Bestätigen  ", Style::default().fg(Color::DarkGray)),
-            Span::styled("[Esc/q]", Style::default().fg(Color::Cyan)),
-            Span::styled(" Beenden", Style::default().fg(Color::DarkGray)),
+            Span::styled("Navigation: ", Style::default().fg(theme.text_muted)),
+            Span::styled("[Tab]", Style::default().fg(theme.primary)),
+            Span::styled(" Fokus wechseln  ", Style::default().fg(theme.text_muted)),
+            Span::styled("[Enter]", Style::default().fg(theme.primary)),
+            Span::styled(" Bestätigen  ", Style::default().fg(theme.text_muted)),
+            Span::styled("[Esc/q]", Style::default().fg(theme.primary)),
+            Span::styled(" Beenden", Style::default().fg(theme.text_muted)),
         ]))
         .alignment(Alignment::Center);
         frame.render_widget(hint_line, inner_chunks[2]);
@@ -174,10 +181,10 @@ pub fn render(state: &OnboardingState, messages: &crate::i18n::Messages, frame: 
     let save_style = if state.focus == OnboardingFocus::SaveButton {
         Style::default()
             .fg(Color::Black)
-            .bg(Color::Green)
+            .bg(theme.success)
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::default().fg(Color::Green)
+        Style::default().fg(theme.success)
     };
 
     let save_btn = Paragraph::new(Line::from(messages.onboarding_btn_save()))
@@ -193,10 +200,10 @@ pub fn render(state: &OnboardingState, messages: &crate::i18n::Messages, frame: 
     let cancel_style = if state.focus == OnboardingFocus::CancelButton {
         Style::default()
             .fg(Color::Black)
-            .bg(Color::Red)
+            .bg(theme.error)
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::default().fg(Color::Red)
+        Style::default().fg(theme.error)
     };
 
     let cancel_btn = Paragraph::new(Line::from(messages.onboarding_btn_cancel()))

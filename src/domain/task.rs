@@ -66,46 +66,16 @@ impl Default for TaskStatus {
 }
 
 impl TaskStatus {
-    pub const OPEN: &'static str = "Offen";
-    pub const DONE: &'static str = "Erledigt";
-
     pub fn new(name: impl Into<String>) -> Self {
         Self(name.into())
-    }
-
-    pub fn open() -> Self {
-        Self(Self::OPEN.to_string())
-    }
-
-    pub fn done() -> Self {
-        Self(Self::DONE.to_string())
     }
 
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
-    pub fn is_done(&self) -> bool {
-        self.0.eq_ignore_ascii_case("erledigt")
-            || self.0.eq_ignore_ascii_case("done")
-            || self.0.eq_ignore_ascii_case("completed")
-    }
-
-    pub fn is_done_with_target(&self, completed_status: &str) -> bool {
-        self.0.eq_ignore_ascii_case(completed_status)
-    }
-
-    pub fn toggle(&mut self) {
-        if self.is_done() {
-            *self = Self::open();
-        } else {
-            *self = Self::done();
-        }
-    }
-
     pub fn cycle(&mut self, available_statuses: &[String]) {
         if available_statuses.is_empty() {
-            self.toggle();
             return;
         }
 
@@ -144,6 +114,7 @@ impl From<String> for TaskStatus {
 pub struct Task {
     pub id: String,
     pub title: String,
+    pub completed: bool,
     pub status: TaskStatus,
     pub priority: Priority,
     pub tags: Vec<String>,
@@ -157,7 +128,8 @@ impl Task {
         Self {
             id: String::new(),
             title: title.into(),
-            status: TaskStatus::open(),
+            completed: false,
+            status: TaskStatus::default(),
             priority: Priority::None,
             tags: Vec::new(),
             due_date: None,
@@ -168,6 +140,11 @@ impl Task {
 
     pub fn with_id(mut self, id: impl Into<String>) -> Self {
         self.id = id.into();
+        self
+    }
+
+    pub fn with_completed(mut self, completed: bool) -> Self {
+        self.completed = completed;
         self
     }
 
@@ -206,8 +183,16 @@ impl Task {
         self
     }
 
+    pub fn is_completed(&self) -> bool {
+        self.completed
+    }
+
+    pub fn toggle_completed(&mut self) {
+        self.completed = !self.completed;
+    }
+
     pub fn toggle(&mut self) {
-        self.status.toggle();
+        self.toggle_completed();
     }
 
     pub fn cycle_status(&mut self, statuses: &[String]) {
@@ -215,12 +200,12 @@ impl Task {
     }
 
     /// Sort key based on:
-    /// 1. Status (Open tasks first, completed tasks last)
+    /// 1. Completion status (Open tasks first, completed tasks last)
     /// 2. Priority (High > Medium > Low > None)
     /// 3. Due Date (Earliest first, tasks without date last)
     pub fn sort_key(&self) -> (bool, std::cmp::Reverse<Priority>, bool, Option<&str>) {
         (
-            self.status.is_done(),
+            self.completed,
             std::cmp::Reverse(self.priority),
             self.due_date.is_none(),
             self.due_date.as_deref(),

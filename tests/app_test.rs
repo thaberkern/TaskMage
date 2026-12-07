@@ -65,7 +65,7 @@ fn test_app_task_navigation_and_toggle() {
 
     // Space -> toggle task 2
     app.handle_key(key(KeyCode::Char(' '))).unwrap();
-    assert!(app.document.find_task("2").unwrap().status.is_done());
+    assert!(app.document.find_task("2").unwrap().completed);
 
     // Check disk content was updated
     let disk_content = fs::read_to_string(&file_path).unwrap();
@@ -254,14 +254,18 @@ fn test_app_settings_view_and_modify_statuses() {
     // 2. Toggle layout orientation to Vertical
     app.handle_key(key(KeyCode::Char('2'))).unwrap();
 
-    // 3. Tab to LanguageToggle and select English (3)
+    // 3. Tab to ThemeToggle and select Light (2)
+    app.handle_key(key(KeyCode::Tab)).unwrap();
+    app.handle_key(key(KeyCode::Char('2'))).unwrap();
+
+    // 4. Tab to LanguageToggle and select English (3)
     app.handle_key(key(KeyCode::Tab)).unwrap();
     app.handle_key(key(KeyCode::Char('3'))).unwrap();
 
-    // 4. Tab to focus StatusList
+    // 5. Tab to focus StatusList
     app.handle_key(key(KeyCode::Tab)).unwrap();
 
-    // 5. Add new status "QA Verification"
+    // 6. Add new status "QA Verification"
     app.handle_key(key(KeyCode::Char('a'))).unwrap();
     if let AppView::Settings(ref mut s) = app.view {
         assert!(s.editing_dialog.is_some());
@@ -297,6 +301,7 @@ fn test_app_settings_view_and_modify_statuses() {
     // Should return to TaskList and update config
     assert!(matches!(app.view, AppView::TaskList));
     assert_eq!(app.config.layout, taskmage::config::ListLayout::Vertical);
+    assert_eq!(app.config.theme, taskmage::ui::theme::ThemeMode::Light);
     assert_eq!(app.config.language, taskmage::i18n::LanguageChoice::En);
     assert!(app.config.statuses.contains(&"QA Verification".to_string()));
     assert_eq!(app.config.completed_status, "QA Verification");
@@ -306,6 +311,7 @@ fn test_app_settings_view_and_modify_statuses() {
     assert!(config_file.is_file());
     let config_content = fs::read_to_string(&config_file).unwrap();
     assert!(config_content.contains("layout = \"vertical\""));
+    assert!(config_content.contains("theme = \"light\""));
     assert!(config_content.contains("language = \"en\""));
     assert!(config_content.contains("QA Verification"));
     assert!(config_content.contains("completed_status = \"QA Verification\""));

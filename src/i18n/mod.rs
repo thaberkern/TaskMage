@@ -298,6 +298,34 @@ impl Messages {
         }
     }
 
+    pub fn settings_theme_title(&self) -> &'static str {
+        match self.lang {
+            Language::De => " 🎨 Farbschema (Theme) ",
+            Language::En => " 🎨 Color Theme ",
+        }
+    }
+
+    pub fn settings_theme_label(&self) -> &'static str {
+        match self.lang {
+            Language::De => " Erscheinungsbild:                  ",
+            Language::En => " Appearance Theme:                  ",
+        }
+    }
+
+    pub fn settings_theme_dark(&self) -> &'static str {
+        match self.lang {
+            Language::De => " [ 1: Dunkel (Dark) ] ",
+            Language::En => " [ 1: Dark Mode ] ",
+        }
+    }
+
+    pub fn settings_theme_light(&self) -> &'static str {
+        match self.lang {
+            Language::De => " [ 2: Hell (Light) ] ",
+            Language::En => " [ 2: Light Mode ] ",
+        }
+    }
+
     pub fn settings_lang_title(&self) -> &'static str {
         match self.lang {
             Language::De => " 🌐 Sprache (Language) ",

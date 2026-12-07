@@ -1,4 +1,4 @@
-use taskmage::domain::{Priority, Task, TaskStatus};
+use taskmage::domain::{Priority, Task};
 use taskmage::{parse, serialize};
 
 #[test]
@@ -10,13 +10,13 @@ fn test_parse_simple_tasks() {
 
     let t1 = doc.find_task("t-1").expect("task 1 not found");
     assert_eq!(t1.title, "Open task");
-    assert_eq!(t1.status, TaskStatus::open());
+    assert!(!t1.completed);
     assert_eq!(t1.priority, Priority::None);
     assert!(t1.tags.is_empty());
 
     let t2 = doc.find_task("t-2").expect("task 2 not found");
     assert_eq!(t2.title, "Done task");
-    assert_eq!(t2.status, TaskStatus::done());
+    assert!(t2.completed);
 }
 
 #[test]
@@ -111,7 +111,7 @@ fn test_document_mutations() {
 
     // Toggle task
     assert!(doc.toggle_task("1"));
-    assert!(doc.find_task("1").unwrap().status.is_done());
+    assert!(doc.find_task("1").unwrap().completed);
 
     // Update task
     let mut updated = doc.find_task("2").unwrap().clone();
@@ -143,7 +143,7 @@ fn test_parse_and_serialize_custom_status() {
     let t = doc.find_task("t-99").expect("task t-99 not found");
     assert_eq!(t.title, "Custom workflow task");
     assert_eq!(t.status.as_str(), "In Umsetzung");
-    assert!(!t.status.is_done());
+    assert!(!t.completed);
 
     let serialized = serialize(&doc);
     assert!(serialized.contains("@status(\"In Umsetzung\")"));
@@ -151,6 +151,28 @@ fn test_parse_and_serialize_custom_status() {
     let doc2 = parse(&serialized);
     let t2 = doc2.find_task("t-99").unwrap();
     assert_eq!(t2.status.as_str(), "In Umsetzung");
+    assert!(!t2.completed);
+}
+
+#[test]
+fn test_completed_and_status_decoupled() {
+    // Both completed [x] and open [ ] tasks can have any custom workflow status
+    let md = "- [x] Done in progress @status(\"In Umsetzung\") <!-- id: d-1 -->\n";
+    let mut doc = parse(md);
+
+    let t = doc.find_task("d-1").unwrap();
+    assert!(t.completed);
+    assert_eq!(t.status.as_str(), "In Umsetzung");
+
+    // Toggling completion does NOT change workflow status
+    doc.toggle_task("d-1");
+    let t_toggled = doc.find_task("d-1").unwrap();
+    assert!(!t_toggled.completed);
+    assert_eq!(t_toggled.status.as_str(), "In Umsetzung");
+
+    let serialized = serialize(&doc);
+    assert!(serialized.contains("- [ ] Done in progress"));
+    assert!(serialized.contains("@status(\"In Umsetzung\")"));
 }
 
 #[test]

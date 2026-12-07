@@ -64,6 +64,8 @@ pub fn parse(input: &str) -> Document {
             let status_char = &caps[2];
             let raw_content = &caps[3];
 
+            let completed = status_char == "x" || status_char == "X";
+
             // Extract Custom Status
             let mut custom_status = None;
             let without_status = if let Some(status_caps) = STATUS_RE.captures(raw_content) {
@@ -80,10 +82,8 @@ pub fn parse(input: &str) -> Document {
 
             let status = if let Some(st) = custom_status {
                 TaskStatus::new(st)
-            } else if status_char == "x" || status_char == "X" {
-                TaskStatus::done()
             } else {
-                TaskStatus::open()
+                TaskStatus::default()
             };
 
             // Extract Due Date
@@ -151,6 +151,7 @@ pub fn parse(input: &str) -> Document {
             let task = Task {
                 id,
                 title: clean_title,
+                completed,
                 status,
                 priority,
                 tags,
@@ -184,12 +185,10 @@ pub fn serialize(doc: &Document) -> String {
                 out.push('\n');
             }
             DocumentItem::TaskItem(task) => {
-                let check = if task.status.is_done() { "x" } else { " " };
+                let check = if task.completed { "x" } else { " " };
                 let mut line = format!("- [{check}] {}", task.title);
 
-                if task.status.as_str() != TaskStatus::OPEN
-                    && task.status.as_str() != TaskStatus::DONE
-                {
+                if !task.status.as_str().is_empty() {
                     line.push_str(&format!(" @status(\"{}\")", task.status.as_str()));
                 }
 

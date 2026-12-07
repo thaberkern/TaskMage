@@ -103,7 +103,7 @@
 ### Phase 6: Final Verification, Polish & Release Readiness
 - [x] Run complete test suite and linters across the entire workspace (`cargo fmt`, `clippy`, `test`, `build --release`)
 - [x] Validate end-to-end user workflows
-- [x] Tag and release v0.5.0, v0.6.0, and v0.7.0
+- [x] Tag and release v0.5.0, v0.6.0, v0.7.0, and v0.7.1
 - [x] Prompt user for final Git commit
 
 ### Phase 7: Interactive Settings Area (Status & Configuration Management)

@@ -262,6 +262,7 @@ impl App {
             KeyCode::Char('c') | KeyCode::Char('o') => {
                 let settings = SettingsState::new(
                     self.config.layout,
+                    self.config.theme,
                     self.config.language,
                     self.config.statuses.clone(),
                     self.config.completed_status.clone(),
@@ -487,7 +488,8 @@ impl App {
             }
             KeyCode::Tab => {
                 state.focus = match state.focus {
-                    SettingsFocus::LayoutToggle => SettingsFocus::LanguageToggle,
+                    SettingsFocus::LayoutToggle => SettingsFocus::ThemeToggle,
+                    SettingsFocus::ThemeToggle => SettingsFocus::LanguageToggle,
                     SettingsFocus::LanguageToggle => SettingsFocus::StatusList,
                     SettingsFocus::StatusList => SettingsFocus::SaveButton,
                     SettingsFocus::SaveButton => SettingsFocus::BackButton,
@@ -497,7 +499,8 @@ impl App {
             KeyCode::BackTab => {
                 state.focus = match state.focus {
                     SettingsFocus::LayoutToggle => SettingsFocus::BackButton,
-                    SettingsFocus::LanguageToggle => SettingsFocus::LayoutToggle,
+                    SettingsFocus::ThemeToggle => SettingsFocus::LayoutToggle,
+                    SettingsFocus::LanguageToggle => SettingsFocus::ThemeToggle,
                     SettingsFocus::StatusList => SettingsFocus::LanguageToggle,
                     SettingsFocus::SaveButton => SettingsFocus::StatusList,
                     SettingsFocus::BackButton => SettingsFocus::SaveButton,
@@ -505,6 +508,7 @@ impl App {
             }
             KeyCode::Left | KeyCode::Right => match state.focus {
                 SettingsFocus::LayoutToggle => state.toggle_layout(),
+                SettingsFocus::ThemeToggle => state.toggle_theme(),
                 SettingsFocus::LanguageToggle => state.cycle_language(),
                 _ => {}
             },
@@ -512,6 +516,10 @@ impl App {
                 SettingsFocus::LayoutToggle => {
                     state.layout = ListLayout::Horizontal;
                     state.status_message = Some("Layout: Horizontal".to_string());
+                }
+                SettingsFocus::ThemeToggle => {
+                    state.theme = crate::ui::theme::ThemeMode::Dark;
+                    state.status_message = Some("Theme: Dark".to_string());
                 }
                 SettingsFocus::LanguageToggle => {
                     state.language = LanguageChoice::Auto;
@@ -523,6 +531,10 @@ impl App {
                 SettingsFocus::LayoutToggle => {
                     state.layout = ListLayout::Vertical;
                     state.status_message = Some("Layout: Vertical".to_string());
+                }
+                SettingsFocus::ThemeToggle => {
+                    state.theme = crate::ui::theme::ThemeMode::Light;
+                    state.status_message = Some("Theme: Light".to_string());
                 }
                 SettingsFocus::LanguageToggle => {
                     state.language = LanguageChoice::De;
@@ -581,6 +593,9 @@ impl App {
                 SettingsFocus::LayoutToggle => {
                     state.toggle_layout();
                 }
+                SettingsFocus::ThemeToggle => {
+                    state.toggle_theme();
+                }
                 SettingsFocus::LanguageToggle => {
                     state.cycle_language();
                 }
@@ -597,6 +612,9 @@ impl App {
             KeyCode::Enter => match state.focus {
                 SettingsFocus::LayoutToggle => {
                     state.toggle_layout();
+                }
+                SettingsFocus::ThemeToggle => {
+                    state.toggle_theme();
                 }
                 SettingsFocus::LanguageToggle => {
                     state.cycle_language();
@@ -618,9 +636,10 @@ impl App {
     }
 
     fn save_settings(&mut self) -> io::Result<()> {
-        let (layout, language, statuses, completed) = match &self.view {
+        let (layout, theme, language, statuses, completed) = match &self.view {
             AppView::Settings(s) => (
                 s.layout,
+                s.theme,
                 s.language,
                 s.statuses.clone(),
                 s.completed_status.clone(),
@@ -629,6 +648,7 @@ impl App {
         };
 
         self.config.layout = layout;
+        self.config.theme = theme;
         self.config.language = language;
         self.config.statuses = statuses;
         self.config.completed_status = completed;
@@ -649,24 +669,7 @@ impl App {
             .document
             .tasks()
             .into_iter()
-            .filter(|t| {
-                if t.status.as_str().eq_ignore_ascii_case(status_name) {
-                    true
-                } else if status_name.eq_ignore_ascii_case(&self.config.completed_status) {
-                    t.status.is_done()
-                } else if status_name.eq_ignore_ascii_case("offen")
-                    || status_name.eq_ignore_ascii_case("to do")
-                {
-                    !t.status.is_done()
-                        && !self
-                            .config
-                            .statuses
-                            .iter()
-                            .any(|s| s.eq_ignore_ascii_case(t.status.as_str()))
-                } else {
-                    false
-                }
-            })
+            .filter(|t| t.status.as_str().eq_ignore_ascii_case(status_name))
             .collect();
 
         tasks.sort_by_key(|t| t.sort_key());
@@ -689,6 +692,7 @@ impl App {
             KeyCode::Char('c') | KeyCode::Char('o') => {
                 let settings = SettingsState::new(
                     self.config.layout,
+                    self.config.theme,
                     self.config.language,
                     self.config.statuses.clone(),
                     self.config.completed_status.clone(),
@@ -811,27 +815,31 @@ impl App {
 
     pub fn render(&self, frame: &mut Frame) {
         let messages = self.messages();
+        let theme = self.config.theme.theme();
 
         // Base view: TaskList, Onboarding or Settings
         match &self.view {
             AppView::Onboarding(state) => {
-                onboarding::render(state, &messages, frame);
+                onboarding::render(state, &messages, &theme, frame);
                 return;
             }
             AppView::Settings(state) => {
-                settings::render(state, &messages, frame);
+                settings::render(state, &messages, &theme, frame);
                 return;
             }
             AppView::TaskList | AppView::TaskModal(_) | AppView::ConfirmDelete(_) => {
                 match self.active_tab {
                     MainTab::List => {
                         render_main_view(
-                            &self.document,
-                            self.selected_task_index,
-                            self.config.layout,
-                            self.tasks_file.as_deref(),
-                            self.status_message.as_deref(),
-                            &messages,
+                            crate::ui::task_list::MainViewContext {
+                                document: &self.document,
+                                selected_index: self.selected_task_index,
+                                layout_mode: self.config.layout,
+                                tasks_file: self.tasks_file.as_deref(),
+                                status_message: self.status_message.as_deref(),
+                                messages: &messages,
+                                theme: &theme,
+                            },
                             frame,
                         );
                     }
@@ -846,6 +854,7 @@ impl App {
                                 tasks_file: self.tasks_file.as_deref(),
                                 status_message: self.status_message.as_deref(),
                                 messages: &messages,
+                                theme: &theme,
                             },
                             frame,
                         );
@@ -857,10 +866,10 @@ impl App {
         // Overlay Modals
         match &self.view {
             AppView::TaskModal(form_state) => {
-                task_modal::render(form_state, &messages, frame);
+                task_modal::render(form_state, &messages, &theme, frame);
             }
             AppView::ConfirmDelete(confirm_state) => {
-                confirm_modal::render(confirm_state, &messages, frame);
+                confirm_modal::render(confirm_state, &messages, &theme, frame);
             }
             _ => {}
         }

@@ -1,6 +1,7 @@
 use crate::config::ListLayout;
 use crate::domain::{Document, Priority, Task};
 use crate::i18n::Messages;
+use crate::ui::theme::{Theme, ThemeMode};
 use ratatui::{
     Frame,
     layout::{Alignment, Constraint, Direction, Layout, Rect},
@@ -10,15 +11,17 @@ use ratatui::{
 };
 use std::path::Path;
 
-pub fn render_main_view(
-    document: &Document,
-    selected_index: usize,
-    layout_mode: ListLayout,
-    tasks_file: Option<&Path>,
-    status_message: Option<&str>,
-    messages: &Messages,
-    frame: &mut Frame,
-) {
+pub struct MainViewContext<'a> {
+    pub document: &'a Document,
+    pub selected_index: usize,
+    pub layout_mode: ListLayout,
+    pub tasks_file: Option<&'a Path>,
+    pub status_message: Option<&'a str>,
+    pub messages: &'a Messages,
+    pub theme: &'a Theme,
+}
+
+pub fn render_main_view(ctx: MainViewContext<'_>, frame: &mut Frame) {
     let area = frame.area();
 
     let chunks = Layout::default()
@@ -31,43 +34,52 @@ pub fn render_main_view(
         .split(area);
 
     // 1. Header
-    let file_display = tasks_file
+    let file_display = ctx
+        .tasks_file
         .map(|p| p.display().to_string())
-        .unwrap_or_else(|| messages.header_no_file().to_string());
+        .unwrap_or_else(|| ctx.messages.header_no_file().to_string());
+
+    let (active_tab_fg, active_tab_bg) = match ctx.theme.mode {
+        ThemeMode::Dark => (Color::Black, ctx.theme.accent),
+        ThemeMode::Light => (Color::White, ctx.theme.primary),
+    };
 
     let header_line = Line::from(vec![
         Span::styled(
             format!(" 🔮 TaskMage v{} ", env!("CARGO_PKG_VERSION")),
             Style::default()
-                .fg(Color::Cyan)
+                .fg(ctx.theme.primary)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::styled(" • ", Style::default().fg(Color::DarkGray)),
+        Span::styled(" • ", Style::default().fg(ctx.theme.text_muted)),
         // Tab 1: List (active)
         Span::styled(
-            messages.tab_list(),
+            ctx.messages.tab_list(),
             Style::default()
-                .fg(Color::Black)
-                .bg(Color::Yellow)
+                .fg(active_tab_fg)
+                .bg(active_tab_bg)
                 .add_modifier(Modifier::BOLD),
         ),
         Span::raw(" "),
         // Tab 2: Kanban (inactive)
-        Span::styled(messages.tab_kanban(), Style::default().fg(Color::Gray)),
-        Span::styled(" • ", Style::default().fg(Color::DarkGray)),
-        Span::styled(&file_display, Style::default().fg(Color::Yellow)),
+        Span::styled(
+            ctx.messages.tab_kanban(),
+            Style::default().fg(ctx.theme.text_muted),
+        ),
+        Span::styled(" • ", Style::default().fg(ctx.theme.text_muted)),
+        Span::styled(&file_display, Style::default().fg(ctx.theme.accent)),
     ]);
 
     let header = Paragraph::new(header_line).block(
         Block::default()
             .borders(Borders::ALL)
             .border_type(BorderType::Rounded)
-            .border_style(Style::default().fg(Color::Cyan)),
+            .border_style(Style::default().fg(ctx.theme.primary)),
     );
     frame.render_widget(header, chunks[0]);
 
     // 2. Two-Pane Split: Horizontal (Side-by-side) or Vertical (Stacked)
-    let split_direction = match layout_mode {
+    let split_direction = match ctx.layout_mode {
         ListLayout::Horizontal => Direction::Horizontal,
         ListLayout::Vertical => Direction::Vertical,
     };
@@ -77,36 +89,49 @@ pub fn render_main_view(
         .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
         .split(chunks[1]);
 
-    let tasks = document.sorted_tasks();
-    let selected_task = tasks.get(selected_index).copied();
+    let tasks = ctx.document.sorted_tasks();
+    let selected_task = tasks.get(ctx.selected_index).copied();
 
     // Render Pane 1 (Task List)
-    render_list_pane(&tasks, selected_index, messages, body_chunks[0], frame);
+    render_list_pane(
+        &tasks,
+        ctx.selected_index,
+        ctx.messages,
+        ctx.theme,
+        body_chunks[0],
+        frame,
+    );
 
     // Render Pane 2 (Task Details)
-    render_detail_pane(selected_task, messages, body_chunks[1], frame);
+    render_detail_pane(
+        selected_task,
+        ctx.messages,
+        ctx.theme,
+        body_chunks[1],
+        frame,
+    );
 
     // 3. Dedicated Footer / Shortcuts
     let footer_block = Block::default()
         .title(" ⌨️ Shortcuts ")
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(Color::DarkGray));
+        .border_style(Style::default().fg(ctx.theme.border));
 
-    let footer_line = if let Some(msg) = status_message {
+    let footer_line = if let Some(msg) = ctx.status_message {
         Line::from(vec![
-            Span::styled(" ℹ️  ", Style::default().fg(Color::Cyan)),
+            Span::styled(" ℹ️  ", Style::default().fg(ctx.theme.primary)),
             Span::styled(
                 msg,
                 Style::default()
-                    .fg(Color::White)
+                    .fg(ctx.theme.text)
                     .add_modifier(Modifier::BOLD),
             ),
         ])
     } else {
         Line::from(vec![Span::styled(
-            messages.footer_shortcuts_list(),
-            Style::default().fg(Color::Gray),
+            ctx.messages.footer_shortcuts_list(),
+            Style::default().fg(ctx.theme.text),
         )])
     };
 
@@ -120,6 +145,7 @@ fn render_list_pane(
     tasks: &[&Task],
     selected_index: usize,
     messages: &Messages,
+    theme: &Theme,
     area: Rect,
     frame: &mut Frame,
 ) {
@@ -128,25 +154,27 @@ fn render_list_pane(
         .enumerate()
         .map(|(i, task)| {
             let is_selected = i == selected_index;
-            let check = if task.status.is_done() {
-                "[✓]"
+            let check = if task.completed { "[✓]" } else { "[ ]" };
+            let check_style = if task.completed {
+                Style::default().fg(theme.success)
             } else {
-                "[ ]"
-            };
-            let check_style = if task.status.is_done() {
-                Style::default().fg(Color::Green)
-            } else {
-                Style::default().fg(Color::White)
+                Style::default().fg(theme.text)
             };
 
             let title_style = if is_selected {
-                Style::default()
-                    .fg(Color::Yellow)
-                    .add_modifier(Modifier::BOLD)
-            } else if task.status.is_done() {
-                Style::default().fg(Color::DarkGray)
+                match theme.mode {
+                    ThemeMode::Dark => Style::default()
+                        .fg(theme.accent)
+                        .add_modifier(Modifier::BOLD),
+                    ThemeMode::Light => Style::default()
+                        .fg(Color::Black)
+                        .bg(Color::Rgb(254, 225, 125))
+                        .add_modifier(Modifier::BOLD),
+                }
+            } else if task.completed {
+                Style::default().fg(theme.text_muted)
             } else {
-                Style::default().fg(Color::White)
+                Style::default().fg(theme.text)
             };
 
             let mut spans = vec![
@@ -154,23 +182,20 @@ fn render_list_pane(
                 Span::styled(&task.title, title_style),
             ];
 
-            if task.status.as_str() != "Offen"
-                && task.status.as_str() != "Erledigt"
-                && task.status.as_str() != "To Do"
-                && task.status.as_str() != "Done"
-            {
-                spans.push(Span::raw(" "));
-                spans.push(Span::styled(
-                    format!("[{}]", task.status.as_str()),
-                    Style::default().fg(Color::Cyan),
-                ));
-            }
-
             if let Some(due) = &task.due_date {
                 spans.push(Span::raw(" "));
                 spans.push(Span::styled(
                     format!("📅 {due}"),
-                    Style::default().fg(Color::Yellow),
+                    Style::default().fg(theme.warning),
+                ));
+            }
+
+            if !task.status.as_str().is_empty() {
+                spans.push(Span::raw(" "));
+                let status_col = theme.status_color(task.status.as_str());
+                spans.push(Span::styled(
+                    format!("[{}]", task.status.as_str()),
+                    Style::default().fg(status_col),
                 ));
             }
 
@@ -178,16 +203,16 @@ fn render_list_pane(
                 spans.push(Span::raw(" "));
                 spans.push(Span::styled(
                     format!("#{tag}"),
-                    Style::default().fg(Color::Magenta),
+                    Style::default().fg(theme.tag),
                 ));
             }
 
             if let Some(tag) = task.priority.as_tag() {
                 let color = match task.priority {
-                    Priority::High => Color::Red,
-                    Priority::Medium => Color::Yellow,
-                    Priority::Low => Color::Blue,
-                    Priority::None => Color::DarkGray,
+                    Priority::High => theme.priority_high,
+                    Priority::Medium => theme.priority_medium,
+                    Priority::Low => theme.priority_low,
+                    Priority::None => theme.priority_none,
                 };
                 spans.push(Span::raw(" "));
                 spans.push(Span::styled(
@@ -200,7 +225,7 @@ fn render_list_pane(
             let item_line = Line::from(
                 std::iter::once(Span::styled(
                     format!("{prefix} "),
-                    Style::default().fg(Color::Yellow),
+                    Style::default().fg(theme.accent),
                 ))
                 .chain(spans)
                 .collect::<Vec<_>>(),
@@ -214,30 +239,36 @@ fn render_list_pane(
         .title(format!(" {} ({}) ", messages.pane_tasks(), tasks.len()))
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(Color::White));
+        .border_style(Style::default().fg(theme.border));
 
     let list = List::new(items).block(list_block);
     frame.render_widget(list, area);
 }
 
-fn render_detail_pane(task: Option<&Task>, messages: &Messages, area: Rect, frame: &mut Frame) {
+fn render_detail_pane(
+    task: Option<&Task>,
+    messages: &Messages,
+    theme: &Theme,
+    area: Rect,
+    frame: &mut Frame,
+) {
     let block = Block::default()
         .title(messages.pane_details())
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(Color::White));
+        .border_style(Style::default().fg(theme.border));
 
     let Some(t) = task else {
         let placeholder = Paragraph::new(vec![
             Line::from(""),
             Line::from(Span::styled(
                 messages.details_empty_title(),
-                Style::default().fg(Color::DarkGray),
+                Style::default().fg(theme.text_muted),
             )),
             Line::from(""),
             Line::from(Span::styled(
                 messages.details_empty_hint(),
-                Style::default().fg(Color::Gray),
+                Style::default().fg(theme.text),
             )),
         ])
         .alignment(Alignment::Center)
@@ -246,30 +277,42 @@ fn render_detail_pane(task: Option<&Task>, messages: &Messages, area: Rect, fram
         return;
     };
 
-    let check = if t.status.is_done() { "[✓]" } else { "[ ]" };
-    let status_color = if t.status.is_done() {
-        Color::Green
+    let completed_label = if t.completed {
+        match messages.lang {
+            crate::i18n::Language::De => "[✓] Erledigt",
+            crate::i18n::Language::En => "[✓] Completed",
+        }
     } else {
-        match t.status.as_str().to_lowercase().as_str() {
-            "in umsetzung" | "in progress" => Color::Cyan,
-            "in test" | "in review" | "testing" => Color::LightMagenta,
-            "in planung" | "planned" => Color::Blue,
-            _ => Color::Yellow,
+        match messages.lang {
+            crate::i18n::Language::De => "[ ] Offen",
+            crate::i18n::Language::En => "[ ] Open",
         }
     };
+    let completed_color = if t.completed {
+        theme.success
+    } else {
+        theme.text
+    };
+    let completed_span = Span::styled(
+        completed_label,
+        Style::default()
+            .fg(completed_color)
+            .add_modifier(Modifier::BOLD),
+    );
 
+    let status_color = theme.status_color(t.status.as_str());
     let status_span = Span::styled(
-        format!("{check} {}", t.status.as_str()),
+        t.status.as_str(),
         Style::default()
             .fg(status_color)
             .add_modifier(Modifier::BOLD),
     );
 
     let (pri_str, pri_color) = match t.priority {
-        Priority::High => ("High (!high)", Color::Red),
-        Priority::Medium => ("Medium (!medium)", Color::Yellow),
-        Priority::Low => ("Low (!low)", Color::Blue),
-        Priority::None => ("None", Color::DarkGray),
+        Priority::High => ("High (!high)", theme.priority_high),
+        Priority::Medium => ("Medium (!medium)", theme.priority_medium),
+        Priority::Low => ("Low (!low)", theme.priority_low),
+        Priority::None => ("None", theme.priority_none),
     };
 
     let tags_str = if t.tags.is_empty() {
@@ -286,57 +329,70 @@ fn render_detail_pane(task: Option<&Task>, messages: &Messages, area: Rect, fram
     let due_str = t.due_date.as_deref().unwrap_or("—");
     let id_str = if t.id.is_empty() { "—" } else { &t.id };
 
+    let completed_label_prefix = match messages.lang {
+        crate::i18n::Language::De => "Erledigt:   ",
+        crate::i18n::Language::En => "Completed:  ",
+    };
+
     let mut lines = vec![
         Line::from(vec![
-            Span::styled(messages.label_title(), Style::default().fg(Color::Cyan)),
+            Span::styled(messages.label_title(), Style::default().fg(theme.primary)),
             Span::styled(
                 &t.title,
-                Style::default()
-                    .fg(Color::White)
-                    .add_modifier(Modifier::BOLD),
+                Style::default().fg(theme.text).add_modifier(Modifier::BOLD),
             ),
         ]),
         Line::from(vec![
-            Span::styled(messages.label_status(), Style::default().fg(Color::Cyan)),
+            Span::styled(completed_label_prefix, Style::default().fg(theme.primary)),
+            completed_span,
+        ]),
+        Line::from(vec![
+            Span::styled(messages.label_status(), Style::default().fg(theme.primary)),
             status_span,
         ]),
         Line::from(vec![
-            Span::styled(messages.label_priority(), Style::default().fg(Color::Cyan)),
+            Span::styled(
+                messages.label_priority(),
+                Style::default().fg(theme.primary),
+            ),
             Span::styled(pri_str, Style::default().fg(pri_color)),
         ]),
         Line::from(vec![
-            Span::styled(messages.label_due_date(), Style::default().fg(Color::Cyan)),
-            Span::styled(due_str, Style::default().fg(Color::Yellow)),
+            Span::styled(
+                messages.label_due_date(),
+                Style::default().fg(theme.primary),
+            ),
+            Span::styled(due_str, Style::default().fg(theme.warning)),
         ]),
         Line::from(vec![
-            Span::styled(messages.label_tags(), Style::default().fg(Color::Cyan)),
-            Span::styled(tags_str, Style::default().fg(Color::Magenta)),
+            Span::styled(messages.label_tags(), Style::default().fg(theme.primary)),
+            Span::styled(tags_str, Style::default().fg(theme.tag)),
         ]),
         Line::from(vec![
-            Span::styled(messages.label_section(), Style::default().fg(Color::Cyan)),
-            Span::styled(section_str, Style::default().fg(Color::White)),
+            Span::styled(messages.label_section(), Style::default().fg(theme.primary)),
+            Span::styled(section_str, Style::default().fg(theme.text)),
         ]),
         Line::from(vec![
-            Span::styled(messages.label_id(), Style::default().fg(Color::DarkGray)),
-            Span::styled(id_str, Style::default().fg(Color::DarkGray)),
+            Span::styled(messages.label_id(), Style::default().fg(theme.text_muted)),
+            Span::styled(id_str, Style::default().fg(theme.text_muted)),
         ]),
         Line::from(""),
         Line::from(Span::styled(
             messages.label_notes(),
-            Style::default().fg(Color::Cyan),
+            Style::default().fg(theme.primary),
         )),
     ];
 
     if t.notes.trim().is_empty() {
         lines.push(Line::from(Span::styled(
             messages.label_no_notes(),
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(theme.text_muted),
         )));
     } else {
         for note_line in t.notes.lines() {
             lines.push(Line::from(Span::styled(
                 note_line,
-                Style::default().fg(Color::Gray),
+                Style::default().fg(theme.text),
             )));
         }
     }

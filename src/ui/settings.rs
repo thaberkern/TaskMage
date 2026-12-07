@@ -1,5 +1,6 @@
 use crate::config::ListLayout;
 use crate::i18n::{LanguageChoice, Messages};
+use crate::ui::theme::{Theme, ThemeMode};
 use ratatui::{
     Frame,
     layout::{Alignment, Constraint, Direction, Layout, Rect},
@@ -11,6 +12,7 @@ use ratatui::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingsFocus {
     LayoutToggle,
+    ThemeToggle,
     LanguageToggle,
     StatusList,
     SaveButton,
@@ -27,6 +29,7 @@ pub struct StatusDialogState {
 #[derive(Debug, Clone)]
 pub struct SettingsState {
     pub layout: ListLayout,
+    pub theme: ThemeMode,
     pub language: LanguageChoice,
     pub statuses: Vec<String>,
     pub completed_status: String,
@@ -39,12 +42,14 @@ pub struct SettingsState {
 impl SettingsState {
     pub fn new(
         layout: ListLayout,
+        theme: ThemeMode,
         language: LanguageChoice,
         statuses: Vec<String>,
         completed_status: String,
     ) -> Self {
         Self {
             layout,
+            theme,
             language,
             statuses,
             completed_status,
@@ -58,6 +63,11 @@ impl SettingsState {
     pub fn toggle_layout(&mut self) {
         self.layout = self.layout.toggle();
         self.status_message = Some(format!("Layout: {}", self.layout.label()));
+    }
+
+    pub fn toggle_theme(&mut self) {
+        self.theme = self.theme.toggle();
+        self.status_message = Some(format!("Theme: {}", self.theme.label()));
     }
 
     pub fn cycle_language(&mut self) {
@@ -174,7 +184,7 @@ impl SettingsState {
     }
 }
 
-pub fn render(state: &SettingsState, messages: &Messages, frame: &mut Frame) {
+pub fn render(state: &SettingsState, messages: &Messages, theme: &Theme, frame: &mut Frame) {
     let area = frame.area();
 
     let chunks = Layout::default()
@@ -182,10 +192,11 @@ pub fn render(state: &SettingsState, messages: &Messages, frame: &mut Frame) {
         .constraints([
             Constraint::Length(3), // Header
             Constraint::Length(3), // Layout Setting
+            Constraint::Length(3), // Theme Setting
             Constraint::Length(3), // Language Setting
             Constraint::Min(6),    // Statuses & Help
             Constraint::Length(3), // Action buttons
-            Constraint::Length(3), // Footer / Shortcuts
+            Constraint::Length(3), // Dedicated Footer
         ])
         .split(area);
 
@@ -194,29 +205,29 @@ pub fn render(state: &SettingsState, messages: &Messages, frame: &mut Frame) {
         Span::styled(
             format!(" ⚙️ TaskMage v{} ", env!("CARGO_PKG_VERSION")),
             Style::default()
-                .fg(Color::Cyan)
+                .fg(theme.primary)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::styled("• ", Style::default().fg(Color::DarkGray)),
+        Span::styled("• ", Style::default().fg(theme.text_muted)),
         Span::styled(
             messages.settings_header(),
-            Style::default().fg(Color::Yellow),
+            Style::default().fg(theme.accent),
         ),
     ]))
     .block(
         Block::default()
             .borders(Borders::ALL)
             .border_type(BorderType::Rounded)
-            .border_style(Style::default().fg(Color::Cyan)),
+            .border_style(Style::default().fg(theme.primary)),
     );
     frame.render_widget(header, chunks[0]);
 
     // 2. Layout Orientation Setting
     let is_layout_focused = state.focus == SettingsFocus::LayoutToggle;
     let layout_border = if is_layout_focused {
-        Color::Yellow
+        theme.border_focused
     } else {
-        Color::DarkGray
+        theme.border
     };
 
     let is_horiz = state.layout == ListLayout::Horizontal;
@@ -225,32 +236,32 @@ pub fn render(state: &SettingsState, messages: &Messages, frame: &mut Frame) {
     let horiz_style = if is_horiz {
         Style::default()
             .fg(Color::Black)
-            .bg(Color::Cyan)
+            .bg(theme.primary)
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::default().fg(Color::Gray)
+        Style::default().fg(theme.text_muted)
     };
 
     let vert_style = if is_vert {
         Style::default()
             .fg(Color::Black)
-            .bg(Color::Cyan)
+            .bg(theme.primary)
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::default().fg(Color::Gray)
+        Style::default().fg(theme.text_muted)
     };
 
     let layout_line = Line::from(vec![
         Span::styled(
             messages.settings_layout_label(),
-            Style::default().fg(Color::White),
+            Style::default().fg(theme.text),
         ),
         Span::styled(messages.settings_layout_horiz(), horiz_style),
         Span::raw("   "),
         Span::styled(messages.settings_layout_vert(), vert_style),
         Span::styled(
             messages.settings_layout_hint(),
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(theme.text_muted),
         ),
     ]);
 
@@ -262,45 +273,96 @@ pub fn render(state: &SettingsState, messages: &Messages, frame: &mut Frame) {
     let layout_p = Paragraph::new(layout_line).block(layout_block);
     frame.render_widget(layout_p, chunks[1]);
 
-    // 3. Language Setting
+    // 3. Theme Setting
+    let is_theme_focused = state.focus == SettingsFocus::ThemeToggle;
+    let theme_border = if is_theme_focused {
+        theme.border_focused
+    } else {
+        theme.border
+    };
+
+    let is_dark = state.theme == ThemeMode::Dark;
+    let is_light = state.theme == ThemeMode::Light;
+
+    let dark_style = if is_dark {
+        Style::default()
+            .fg(Color::Black)
+            .bg(theme.primary)
+            .add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(theme.text_muted)
+    };
+
+    let light_style = if is_light {
+        Style::default()
+            .fg(Color::Black)
+            .bg(theme.primary)
+            .add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(theme.text_muted)
+    };
+
+    let theme_line = Line::from(vec![
+        Span::styled(
+            messages.settings_theme_label(),
+            Style::default().fg(theme.text),
+        ),
+        Span::styled(messages.settings_theme_dark(), dark_style),
+        Span::raw("   "),
+        Span::styled(messages.settings_theme_light(), light_style),
+        Span::styled(
+            messages.settings_layout_hint(),
+            Style::default().fg(theme.text_muted),
+        ),
+    ]);
+
+    let theme_block = Block::default()
+        .title(messages.settings_theme_title())
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(theme_border));
+    let theme_p = Paragraph::new(theme_line).block(theme_block);
+    frame.render_widget(theme_p, chunks[2]);
+
+    // 4. Language Setting
     let is_lang_focused = state.focus == SettingsFocus::LanguageToggle;
     let lang_border = if is_lang_focused {
-        Color::Yellow
+        theme.border_focused
     } else {
-        Color::DarkGray
+        theme.border
     };
 
     let auto_style = if state.language == LanguageChoice::Auto {
         Style::default()
             .fg(Color::Black)
-            .bg(Color::Cyan)
+            .bg(theme.primary)
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::default().fg(Color::Gray)
+        Style::default().fg(theme.text_muted)
     };
 
     let de_style = if state.language == LanguageChoice::De {
         Style::default()
             .fg(Color::Black)
-            .bg(Color::Cyan)
+            .bg(theme.primary)
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::default().fg(Color::Gray)
+        Style::default().fg(theme.text_muted)
     };
 
     let en_style = if state.language == LanguageChoice::En {
         Style::default()
             .fg(Color::Black)
-            .bg(Color::Cyan)
+            .bg(theme.primary)
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::default().fg(Color::Gray)
+        Style::default().fg(theme.text_muted)
     };
 
     let lang_line = Line::from(vec![
         Span::styled(
             messages.settings_lang_label(),
-            Style::default().fg(Color::White),
+            Style::default().fg(theme.text),
         ),
         Span::styled(" [ 1: Auto (System) ] ", auto_style),
         Span::raw("   "),
@@ -309,7 +371,7 @@ pub fn render(state: &SettingsState, messages: &Messages, frame: &mut Frame) {
         Span::styled(" [ 3: English ] ", en_style),
         Span::styled(
             "  (Toggle with [Space/1/2/3])",
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(theme.text_muted),
         ),
     ]);
 
@@ -319,19 +381,19 @@ pub fn render(state: &SettingsState, messages: &Messages, frame: &mut Frame) {
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(lang_border));
     let lang_p = Paragraph::new(lang_line).block(lang_block);
-    frame.render_widget(lang_p, chunks[2]);
+    frame.render_widget(lang_p, chunks[3]);
 
-    // 4. Status List & Help Box
+    // 5. Status List & Help Box
     let body_chunks = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(55), Constraint::Percentage(45)])
-        .split(chunks[3]);
+        .split(chunks[4]);
 
     let is_list_focused = state.focus == SettingsFocus::StatusList;
     let list_border = if is_list_focused {
-        Color::Yellow
+        theme.border_focused
     } else {
-        Color::DarkGray
+        theme.border
     };
 
     let items: Vec<ListItem> = state
@@ -346,15 +408,18 @@ pub fn render(state: &SettingsState, messages: &Messages, frame: &mut Frame) {
 
             let name_style = if is_selected {
                 Style::default()
-                    .fg(Color::Yellow)
+                    .fg(theme.accent)
                     .add_modifier(Modifier::BOLD)
             } else {
-                Style::default().fg(Color::White)
+                Style::default().fg(theme.text)
             };
 
             let mut spans = vec![
-                Span::styled(prefix, Style::default().fg(Color::Yellow)),
-                Span::styled(format!("{}. ", i + 1), Style::default().fg(Color::DarkGray)),
+                Span::styled(prefix, Style::default().fg(theme.accent)),
+                Span::styled(
+                    format!("{}. ", i + 1),
+                    Style::default().fg(theme.text_muted),
+                ),
                 Span::styled(status_name, name_style),
             ];
 
@@ -363,7 +428,7 @@ pub fn render(state: &SettingsState, messages: &Messages, frame: &mut Frame) {
                 spans.push(Span::styled(
                     messages.settings_completed_badge(),
                     Style::default()
-                        .fg(Color::Green)
+                        .fg(theme.success)
                         .add_modifier(Modifier::BOLD),
                 ));
             }
@@ -386,94 +451,97 @@ pub fn render(state: &SettingsState, messages: &Messages, frame: &mut Frame) {
         .title(messages.settings_help_title())
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(Color::White));
+        .border_style(Style::default().fg(theme.text_muted));
 
     let help_text = vec![
         Line::from(Span::styled(
             "Status Pipeline:",
             Style::default()
-                .fg(Color::Cyan)
+                .fg(theme.primary)
                 .add_modifier(Modifier::BOLD),
         )),
         Line::from(vec![
             Span::styled(
                 " [a] ",
                 Style::default()
-                    .fg(Color::Yellow)
+                    .fg(theme.accent)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("Add new status"),
+            Span::styled("Add new status", Style::default().fg(theme.text)),
         ]),
         Line::from(vec![
             Span::styled(
                 " [e] ",
                 Style::default()
-                    .fg(Color::Yellow)
+                    .fg(theme.accent)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("Rename selected status"),
+            Span::styled("Rename selected status", Style::default().fg(theme.text)),
         ]),
         Line::from(vec![
             Span::styled(
                 " [d] ",
                 Style::default()
-                    .fg(Color::Yellow)
+                    .fg(theme.accent)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("Remove selected status"),
+            Span::styled("Remove selected status", Style::default().fg(theme.text)),
         ]),
         Line::from(""),
         Line::from(Span::styled(
             "Sequence & Completion:",
             Style::default()
-                .fg(Color::Cyan)
+                .fg(theme.primary)
                 .add_modifier(Modifier::BOLD),
         )),
         Line::from(vec![
             Span::styled(
                 " [K] / [Shift+↑] ",
                 Style::default()
-                    .fg(Color::Yellow)
+                    .fg(theme.accent)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("Move status up"),
+            Span::styled("Move status up", Style::default().fg(theme.text)),
         ]),
         Line::from(vec![
             Span::styled(
                 " [J] / [Shift+↓] ",
                 Style::default()
-                    .fg(Color::Yellow)
+                    .fg(theme.accent)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("Move status down"),
+            Span::styled("Move status down", Style::default().fg(theme.text)),
         ]),
         Line::from(vec![
             Span::styled(
                 " [Space] ",
                 Style::default()
-                    .fg(Color::Yellow)
+                    .fg(theme.accent)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("Mark as completed status [✓]"),
+            Span::styled(
+                "Mark as completed status [✓]",
+                Style::default().fg(theme.text),
+            ),
         ]),
     ];
 
     let help_p = Paragraph::new(help_text).block(help_block);
     frame.render_widget(help_p, body_chunks[1]);
 
-    // 5. Buttons Row
+    // 6. Buttons Row
     let btn_chunks = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
-        .split(chunks[4]);
+        .split(chunks[5]);
 
     let save_style = if state.focus == SettingsFocus::SaveButton {
         Style::default()
             .fg(Color::Black)
-            .bg(Color::Green)
+            .bg(theme.success)
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::default().fg(Color::Green)
+        Style::default().fg(theme.success)
     };
 
     let save_btn = Paragraph::new(Line::from(messages.settings_btn_save()))
@@ -489,10 +557,10 @@ pub fn render(state: &SettingsState, messages: &Messages, frame: &mut Frame) {
     let back_style = if state.focus == SettingsFocus::BackButton {
         Style::default()
             .fg(Color::Black)
-            .bg(Color::White)
+            .bg(theme.text)
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::default().fg(Color::White)
+        Style::default().fg(theme.text)
     };
 
     let back_btn = Paragraph::new(Line::from(messages.settings_btn_back()))
@@ -505,21 +573,19 @@ pub fn render(state: &SettingsState, messages: &Messages, frame: &mut Frame) {
         );
     frame.render_widget(back_btn, btn_chunks[1]);
 
-    // 6. Dedicated Footer
+    // 7. Dedicated Footer
     let footer_block = Block::default()
         .title(" ⌨️ Shortcuts ")
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(Color::DarkGray));
+        .border_style(Style::default().fg(theme.border));
 
     let footer_line = if let Some(msg) = &state.status_message {
         Line::from(vec![
-            Span::styled(" ℹ️  ", Style::default().fg(Color::Cyan)),
+            Span::styled(" ℹ️  ", Style::default().fg(theme.primary)),
             Span::styled(
                 msg,
-                Style::default()
-                    .fg(Color::White)
-                    .add_modifier(Modifier::BOLD),
+                Style::default().fg(theme.text).add_modifier(Modifier::BOLD),
             ),
         ])
     } else {
@@ -527,46 +593,51 @@ pub fn render(state: &SettingsState, messages: &Messages, frame: &mut Frame) {
             Span::styled(
                 "[Tab] ",
                 Style::default()
-                    .fg(Color::Cyan)
+                    .fg(theme.primary)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("Focus  "),
+            Span::styled("Focus  ", Style::default().fg(theme.text)),
             Span::styled(
                 "[Space] ",
                 Style::default()
-                    .fg(Color::Cyan)
+                    .fg(theme.primary)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("Toggle  "),
+            Span::styled("Toggle  ", Style::default().fg(theme.text)),
             Span::styled(
                 "[Enter] ",
                 Style::default()
-                    .fg(Color::Cyan)
+                    .fg(theme.primary)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("Save  "),
+            Span::styled("Save  ", Style::default().fg(theme.text)),
             Span::styled(
                 "[Esc/q/c] ",
                 Style::default()
-                    .fg(Color::Cyan)
+                    .fg(theme.primary)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("Return to Tasks"),
+            Span::styled("Return to Tasks", Style::default().fg(theme.text)),
         ])
     };
 
     let footer_p = Paragraph::new(footer_line)
         .alignment(Alignment::Center)
         .block(footer_block);
-    frame.render_widget(footer_p, chunks[5]);
+    frame.render_widget(footer_p, chunks[6]);
 
-    // 7. Floating Sub-Dialog (if active)
+    // 8. Floating Sub-Dialog (if active)
     if let Some(dialog) = &state.editing_dialog {
-        render_sub_dialog(dialog, messages, frame);
+        render_sub_dialog(dialog, messages, theme, frame);
     }
 }
 
-fn render_sub_dialog(dialog: &StatusDialogState, messages: &Messages, frame: &mut Frame) {
+fn render_sub_dialog(
+    dialog: &StatusDialogState,
+    messages: &Messages,
+    theme: &Theme,
+    frame: &mut Frame,
+) {
     let area = frame.area();
     let width = 50.min(area.width.saturating_sub(4));
     let height = 9.min(area.height.saturating_sub(2));
@@ -587,7 +658,7 @@ fn render_sub_dialog(dialog: &StatusDialogState, messages: &Messages, frame: &mu
         .title(title)
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(Color::Cyan));
+        .border_style(Style::default().fg(theme.primary));
 
     frame.render_widget(block, popup_area);
 
@@ -601,24 +672,28 @@ fn render_sub_dialog(dialog: &StatusDialogState, messages: &Messages, frame: &mu
         .title(" Name ")
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(Color::Yellow));
+        .border_style(Style::default().fg(theme.border_focused));
 
     let text = format!("{}▏", dialog.input);
-    let p = Paragraph::new(text).block(input_block);
+    let p = Paragraph::new(text)
+        .style(Style::default().fg(theme.text))
+        .block(input_block);
     frame.render_widget(p, inner[0]);
 
     if let Some(err) = &dialog.error_message {
         let err_p = Paragraph::new(Line::from(Span::styled(
             err,
-            Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
+            Style::default()
+                .fg(theme.error)
+                .add_modifier(Modifier::BOLD),
         )));
         frame.render_widget(err_p, inner[1]);
     } else {
         let hint_p = Paragraph::new(Line::from(vec![
-            Span::styled("[Enter]", Style::default().fg(Color::Cyan)),
-            Span::styled(" Confirm  ", Style::default().fg(Color::DarkGray)),
-            Span::styled("[Esc]", Style::default().fg(Color::Cyan)),
-            Span::styled(" Cancel", Style::default().fg(Color::DarkGray)),
+            Span::styled("[Enter]", Style::default().fg(theme.primary)),
+            Span::styled(" Confirm  ", Style::default().fg(theme.text_muted)),
+            Span::styled("[Esc]", Style::default().fg(theme.primary)),
+            Span::styled(" Cancel", Style::default().fg(theme.text_muted)),
         ]))
         .alignment(Alignment::Center);
         frame.render_widget(hint_p, inner[1]);

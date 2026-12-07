@@ -54,6 +54,7 @@ impl TaskFormFocus {
 #[derive(Debug, Clone)]
 pub struct TaskFormState {
     pub task_id: Option<String>,
+    pub completed: bool,
     pub selected_status: String,
     pub available_statuses: Vec<String>,
     pub title: String,
@@ -69,13 +70,13 @@ pub struct TaskFormState {
 impl TaskFormState {
     pub fn for_new_task(statuses: Vec<String>) -> Self {
         let initial_status = statuses
-            .get(1)
-            .or_else(|| statuses.first())
+            .first()
             .cloned()
             .unwrap_or_else(|| "Offen".to_string());
 
         Self {
             task_id: None,
+            completed: false,
             selected_status: initial_status,
             available_statuses: statuses,
             title: String::new(),
@@ -105,6 +106,7 @@ impl TaskFormState {
 
         Self {
             task_id: Some(task.id.clone()),
+            completed: task.completed,
             selected_status: task.status.to_string(),
             available_statuses: statuses,
             title: task.title.clone(),
@@ -127,6 +129,7 @@ impl TaskFormState {
             .collect();
 
         let mut task = Task::new(&self.title)
+            .with_completed(self.completed)
             .with_status(TaskStatus::new(&self.selected_status))
             .with_priority(self.priority)
             .with_tags(clean_tags)
@@ -193,7 +196,12 @@ impl TaskFormState {
     }
 }
 
-pub fn render(state: &TaskFormState, messages: &Messages, frame: &mut Frame) {
+pub fn render(
+    state: &TaskFormState,
+    messages: &Messages,
+    theme: &crate::ui::theme::Theme,
+    frame: &mut Frame,
+) {
     let area = frame.area();
 
     let popup_width = 76.min(area.width.saturating_sub(4));
@@ -215,12 +223,12 @@ pub fn render(state: &TaskFormState, messages: &Messages, frame: &mut Frame) {
         .title(Line::from(vec![Span::styled(
             modal_title,
             Style::default()
-                .fg(Color::Cyan)
+                .fg(theme.primary)
                 .add_modifier(Modifier::BOLD),
         )]))
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(Color::Cyan));
+        .border_style(Style::default().fg(theme.primary));
 
     frame.render_widget(main_block, popup_area);
 
@@ -245,6 +253,7 @@ pub fn render(state: &TaskFormState, messages: &Messages, frame: &mut Frame) {
         messages.field_title(),
         &state.title,
         state.focus == TaskFormFocus::Title,
+        theme,
         inner_chunks[0],
         frame,
     );
@@ -254,6 +263,7 @@ pub fn render(state: &TaskFormState, messages: &Messages, frame: &mut Frame) {
         messages.field_due_date(),
         &state.due_date,
         state.focus == TaskFormFocus::DueDate,
+        theme,
         inner_chunks[1],
         frame,
     );
@@ -263,6 +273,7 @@ pub fn render(state: &TaskFormState, messages: &Messages, frame: &mut Frame) {
         messages.field_tags(),
         &state.tags_input,
         state.focus == TaskFormFocus::Tags,
+        theme,
         inner_chunks[2],
         frame,
     );
@@ -273,6 +284,7 @@ pub fn render(state: &TaskFormState, messages: &Messages, frame: &mut Frame) {
         &state.selected_status,
         &state.available_statuses,
         state.focus == TaskFormFocus::Status,
+        theme,
         inner_chunks[3],
         frame,
     );
@@ -282,6 +294,7 @@ pub fn render(state: &TaskFormState, messages: &Messages, frame: &mut Frame) {
         messages.field_priority(),
         state.priority,
         state.focus == TaskFormFocus::Priority,
+        theme,
         inner_chunks[4],
         frame,
     );
@@ -291,6 +304,7 @@ pub fn render(state: &TaskFormState, messages: &Messages, frame: &mut Frame) {
         messages.field_section(),
         &state.section,
         state.focus == TaskFormFocus::Section,
+        theme,
         inner_chunks[5],
         frame,
     );
@@ -300,6 +314,7 @@ pub fn render(state: &TaskFormState, messages: &Messages, frame: &mut Frame) {
         messages.field_notes(),
         &state.notes,
         state.focus == TaskFormFocus::Notes,
+        theme,
         inner_chunks[6],
         frame,
     );
@@ -308,17 +323,19 @@ pub fn render(state: &TaskFormState, messages: &Messages, frame: &mut Frame) {
     if let Some(err) = &state.error_message {
         let err_p = Paragraph::new(Line::from(Span::styled(
             err,
-            Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
+            Style::default()
+                .fg(theme.error)
+                .add_modifier(Modifier::BOLD),
         )));
         frame.render_widget(err_p, inner_chunks[7]);
     } else {
         let hint_p = Paragraph::new(Line::from(vec![
-            Span::styled("[Tab]", Style::default().fg(Color::Cyan)),
-            Span::styled(" Switch  ", Style::default().fg(Color::DarkGray)),
-            Span::styled("[←/→/Space]", Style::default().fg(Color::Cyan)),
-            Span::styled(" Select  ", Style::default().fg(Color::DarkGray)),
-            Span::styled("[Enter]", Style::default().fg(Color::Cyan)),
-            Span::styled(" Save", Style::default().fg(Color::DarkGray)),
+            Span::styled("[Tab]", Style::default().fg(theme.primary)),
+            Span::styled(" Switch  ", Style::default().fg(theme.text_muted)),
+            Span::styled("[←/→/Space]", Style::default().fg(theme.primary)),
+            Span::styled(" Select  ", Style::default().fg(theme.text_muted)),
+            Span::styled("[Enter]", Style::default().fg(theme.primary)),
+            Span::styled(" Save", Style::default().fg(theme.text_muted)),
         ]))
         .alignment(Alignment::Center);
         frame.render_widget(hint_p, inner_chunks[7]);
@@ -333,10 +350,10 @@ pub fn render(state: &TaskFormState, messages: &Messages, frame: &mut Frame) {
     let save_style = if state.focus == TaskFormFocus::SaveButton {
         Style::default()
             .fg(Color::Black)
-            .bg(Color::Green)
+            .bg(theme.success)
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::default().fg(Color::Green)
+        Style::default().fg(theme.success)
     };
 
     let save_btn = Paragraph::new(Line::from(messages.btn_save()))
@@ -352,10 +369,10 @@ pub fn render(state: &TaskFormState, messages: &Messages, frame: &mut Frame) {
     let cancel_style = if state.focus == TaskFormFocus::CancelButton {
         Style::default()
             .fg(Color::Black)
-            .bg(Color::Red)
+            .bg(theme.error)
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::default().fg(Color::Red)
+        Style::default().fg(theme.error)
     };
 
     let cancel_btn = Paragraph::new(Line::from(messages.btn_cancel()))
@@ -369,11 +386,18 @@ pub fn render(state: &TaskFormState, messages: &Messages, frame: &mut Frame) {
     frame.render_widget(cancel_btn, btn_chunks[1]);
 }
 
-fn render_input_field(title: &str, value: &str, is_focused: bool, area: Rect, frame: &mut Frame) {
+fn render_input_field(
+    title: &str,
+    value: &str,
+    is_focused: bool,
+    theme: &crate::ui::theme::Theme,
+    area: Rect,
+    frame: &mut Frame,
+) {
     let border_color = if is_focused {
-        Color::Yellow
+        theme.border_focused
     } else {
-        Color::DarkGray
+        theme.border
     };
     let block = Block::default()
         .title(format!(" {title} "))
@@ -383,7 +407,9 @@ fn render_input_field(title: &str, value: &str, is_focused: bool, area: Rect, fr
 
     let cursor = if is_focused { "▏" } else { "" };
     let text = format!("{value}{cursor}");
-    let p = Paragraph::new(text).block(block);
+    let p = Paragraph::new(text)
+        .style(Style::default().fg(theme.text))
+        .block(block);
     frame.render_widget(p, area);
 }
 
@@ -392,13 +418,14 @@ fn render_status_pills(
     current_status: &str,
     available: &[String],
     is_focused: bool,
+    theme: &crate::ui::theme::Theme,
     area: Rect,
     frame: &mut Frame,
 ) {
     let border_color = if is_focused {
-        Color::Yellow
+        theme.border_focused
     } else {
-        Color::DarkGray
+        theme.border
     };
     let block = Block::default()
         .title(format!(" {title} "))
@@ -413,10 +440,10 @@ fn render_status_pills(
             let style = if is_active {
                 Style::default()
                     .fg(Color::Black)
-                    .bg(Color::Cyan)
+                    .bg(theme.primary)
                     .add_modifier(Modifier::BOLD)
             } else {
-                Style::default().fg(Color::Cyan)
+                Style::default().fg(theme.primary)
             };
 
             vec![
@@ -437,13 +464,14 @@ fn render_priority_pills(
     title: &str,
     current_pri: Priority,
     is_focused: bool,
+    theme: &crate::ui::theme::Theme,
     area: Rect,
     frame: &mut Frame,
 ) {
     let border_color = if is_focused {
-        Color::Yellow
+        theme.border_focused
     } else {
-        Color::DarkGray
+        theme.border
     };
     let block = Block::default()
         .title(format!(" {title} "))
@@ -452,10 +480,10 @@ fn render_priority_pills(
         .border_style(Style::default().fg(border_color));
 
     let pills = [
-        (Priority::None, " None ", Color::DarkGray),
-        (Priority::Low, " Low ", Color::Blue),
-        (Priority::Medium, " Medium ", Color::Yellow),
-        (Priority::High, " High ", Color::Red),
+        (Priority::None, " None ", theme.priority_none),
+        (Priority::Low, " Low ", theme.priority_low),
+        (Priority::Medium, " Medium ", theme.priority_medium),
+        (Priority::High, " High ", theme.priority_high),
     ];
 
     let spans: Vec<Span> = pills

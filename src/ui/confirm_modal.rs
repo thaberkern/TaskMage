@@ -36,7 +36,12 @@ impl ConfirmModalState {
     }
 }
 
-pub fn render(state: &ConfirmModalState, messages: &crate::i18n::Messages, frame: &mut Frame) {
+pub fn render(
+    state: &ConfirmModalState,
+    messages: &crate::i18n::Messages,
+    theme: &crate::ui::theme::Theme,
+    frame: &mut Frame,
+) {
     let area = frame.area();
 
     let popup_width = 54.min(area.width.saturating_sub(4));
@@ -51,11 +56,13 @@ pub fn render(state: &ConfirmModalState, messages: &crate::i18n::Messages, frame
     let block = Block::default()
         .title(Line::from(vec![Span::styled(
             messages.confirm_del_title(),
-            Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
+            Style::default()
+                .fg(theme.error)
+                .add_modifier(Modifier::BOLD),
         )]))
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(Color::Red));
+        .border_style(Style::default().fg(theme.error));
 
     frame.render_widget(block, popup_area);
 
@@ -70,11 +77,14 @@ pub fn render(state: &ConfirmModalState, messages: &crate::i18n::Messages, frame
         .split(popup_area);
 
     let prompt = Paragraph::new(vec![
-        Line::from(Span::raw(messages.confirm_del_prompt())),
+        Line::from(Span::styled(
+            messages.confirm_del_prompt(),
+            Style::default().fg(theme.text),
+        )),
         Line::from(Span::styled(
             format!("»{}«", state.task_title),
             Style::default()
-                .fg(Color::Yellow)
+                .fg(theme.accent)
                 .add_modifier(Modifier::BOLD),
         )),
     ])
@@ -89,10 +99,10 @@ pub fn render(state: &ConfirmModalState, messages: &crate::i18n::Messages, frame
     let delete_style = if state.focus == ConfirmFocus::Confirm {
         Style::default()
             .fg(Color::White)
-            .bg(Color::Red)
+            .bg(theme.error)
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::default().fg(Color::Red)
+        Style::default().fg(theme.error)
     };
 
     let delete_btn = Paragraph::new(Line::from(messages.confirm_btn_delete()))
@@ -108,10 +118,10 @@ pub fn render(state: &ConfirmModalState, messages: &crate::i18n::Messages, frame
     let cancel_style = if state.focus == ConfirmFocus::Cancel {
         Style::default()
             .fg(Color::Black)
-            .bg(Color::White)
+            .bg(theme.text)
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::default().fg(Color::White)
+        Style::default().fg(theme.text)
     };
 
     let cancel_btn = Paragraph::new(Line::from(messages.btn_cancel()))
