@@ -1,7 +1,7 @@
 # TaskMage Implementation Plan
 
 ## Current Status
-- **Active Phase**: Phase 8 Completed (Kanban Board View & Tab Navigation Verified)
+- **Active Phase**: Phase 9 Completed (Internationalization: German & English Fully Verified)
 - **Last Updated**: 2026-12-07
 
 ---
@@ -138,3 +138,22 @@
 - [x] Update `README.md` and `ARCHITECTURE.md`
 - [x] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
 - [x] Prompt user for Git commit approval for Phase 8
+
+### Phase 9: Internationalization (i18n) — German & English Support
+- [x] Add `sys-locale = "0.3"` dependency for OS language detection
+- [x] Implement `Language`, `LanguageChoice` (`Auto`, `De`, `En`), and message catalog in `src/i18n/mod.rs`
+- [x] Update `Config` in `src/config/mod.rs`:
+  - Add `language: LanguageChoice` (default: `Auto`)
+  - Provide localized starter templates and default statuses based on resolved language
+- [x] Update UI components with localized message strings:
+  - `src/ui/onboarding.rs`
+  - `src/ui/task_list.rs`
+  - `src/ui/kanban.rs`
+  - `src/ui/settings.rs` (including interactive language selector pills)
+  - `src/ui/task_modal.rs`
+  - `src/ui/confirm_modal.rs`
+- [x] Update `src/app.rs` with localized status bar notifications and language switching
+- [x] Write unit & integration tests for language resolution, catalog completeness, and config overrides in `tests/config_test.rs` and `tests/app_test.rs`
+- [x] Update `README.md` and `ARCHITECTURE.md`
+- [x] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
+- [x] Prompt user for Git commit approval for Phase 9

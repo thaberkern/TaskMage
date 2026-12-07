@@ -36,7 +36,7 @@ impl ConfirmModalState {
     }
 }
 
-pub fn render(state: &ConfirmModalState, frame: &mut Frame) {
+pub fn render(state: &ConfirmModalState, messages: &crate::i18n::Messages, frame: &mut Frame) {
     let area = frame.area();
 
     let popup_width = 54.min(area.width.saturating_sub(4));
@@ -50,7 +50,7 @@ pub fn render(state: &ConfirmModalState, frame: &mut Frame) {
 
     let block = Block::default()
         .title(Line::from(vec![Span::styled(
-            " 🗑️ Aufgabe löschen ",
+            messages.confirm_del_title(),
             Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
         )]))
         .borders(Borders::ALL)
@@ -70,7 +70,7 @@ pub fn render(state: &ConfirmModalState, frame: &mut Frame) {
         .split(popup_area);
 
     let prompt = Paragraph::new(vec![
-        Line::from(Span::raw("Möchtest du diese Aufgabe wirklich löschen?")),
+        Line::from(Span::raw(messages.confirm_del_prompt())),
         Line::from(Span::styled(
             format!("»{}«", state.task_title),
             Style::default()
@@ -95,7 +95,7 @@ pub fn render(state: &ConfirmModalState, frame: &mut Frame) {
         Style::default().fg(Color::Red)
     };
 
-    let delete_btn = Paragraph::new(Line::from(" [ Löschen ] "))
+    let delete_btn = Paragraph::new(Line::from(messages.confirm_btn_delete()))
         .alignment(Alignment::Center)
         .block(
             Block::default()
@@ -114,7 +114,7 @@ pub fn render(state: &ConfirmModalState, frame: &mut Frame) {
         Style::default().fg(Color::White)
     };
 
-    let cancel_btn = Paragraph::new(Line::from(" [ Abbrechen ] "))
+    let cancel_btn = Paragraph::new(Line::from(messages.btn_cancel()))
         .alignment(Alignment::Center)
         .block(
             Block::default()

@@ -1,8 +1,9 @@
 use crate::config::ListLayout;
 use crate::domain::{Document, Priority, Task};
+use crate::i18n::Messages;
 use ratatui::{
     Frame,
-    layout::{Alignment, Constraint, Direction, Layout},
+    layout::{Alignment, Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, List, ListItem, Paragraph, Wrap},
@@ -15,6 +16,7 @@ pub fn render_main_view(
     layout_mode: ListLayout,
     tasks_file: Option<&Path>,
     status_message: Option<&str>,
+    messages: &Messages,
     frame: &mut Frame,
 ) {
     let area = frame.area();
@@ -31,7 +33,7 @@ pub fn render_main_view(
     // 1. Header
     let file_display = tasks_file
         .map(|p| p.display().to_string())
-        .unwrap_or_else(|| "Keine Datei".to_string());
+        .unwrap_or_else(|| messages.header_no_file().to_string());
 
     let header_line = Line::from(vec![
         Span::styled(
@@ -41,9 +43,9 @@ pub fn render_main_view(
                 .add_modifier(Modifier::BOLD),
         ),
         Span::styled(" • ", Style::default().fg(Color::DarkGray)),
-        // Tab 1: Liste (active)
+        // Tab 1: List (active)
         Span::styled(
-            "[ 1: Liste ]",
+            messages.tab_list(),
             Style::default()
                 .fg(Color::Black)
                 .bg(Color::Yellow)
@@ -51,7 +53,7 @@ pub fn render_main_view(
         ),
         Span::raw(" "),
         // Tab 2: Kanban (inactive)
-        Span::styled("[ 2: Kanban ]", Style::default().fg(Color::Gray)),
+        Span::styled(messages.tab_kanban(), Style::default().fg(Color::Gray)),
         Span::styled(" • ", Style::default().fg(Color::DarkGray)),
         Span::styled(&file_display, Style::default().fg(Color::Yellow)),
     ]);
@@ -79,14 +81,14 @@ pub fn render_main_view(
     let selected_task = tasks.get(selected_index).copied();
 
     // Render Pane 1 (Task List)
-    render_list_pane(&tasks, selected_index, body_chunks[0], frame);
+    render_list_pane(&tasks, selected_index, messages, body_chunks[0], frame);
 
     // Render Pane 2 (Task Details)
-    render_detail_pane(selected_task, body_chunks[1], frame);
+    render_detail_pane(selected_task, messages, body_chunks[1], frame);
 
     // 3. Dedicated Footer / Shortcuts
     let footer_block = Block::default()
-        .title(" ⌨️ Befehle & Shortcuts ")
+        .title(" ⌨️ Shortcuts ")
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(Color::DarkGray));
@@ -102,64 +104,10 @@ pub fn render_main_view(
             ),
         ])
     } else {
-        Line::from(vec![
-            Span::styled(
-                " [a] ",
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("Neu  "),
-            Span::styled(
-                "[e] ",
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("Edit  "),
-            Span::styled(
-                "[d] ",
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("Löschen  "),
-            Span::styled(
-                "[Space] ",
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("Abhaken  "),
-            Span::styled(
-                "[s] ",
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("Status  "),
-            Span::styled(
-                "[c] ",
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("Settings  "),
-            Span::styled(
-                "[↑/↓] ",
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("Navigieren  "),
-            Span::styled(
-                "[q] ",
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("Beenden"),
-        ])
+        Line::from(vec![Span::styled(
+            messages.footer_shortcuts_list(),
+            Style::default().fg(Color::Gray),
+        )])
     };
 
     let footer = Paragraph::new(footer_line)
@@ -171,7 +119,8 @@ pub fn render_main_view(
 fn render_list_pane(
     tasks: &[&Task],
     selected_index: usize,
-    area: ratatui::layout::Rect,
+    messages: &Messages,
+    area: Rect,
     frame: &mut Frame,
 ) {
     let items: Vec<ListItem> = tasks
@@ -205,7 +154,11 @@ fn render_list_pane(
                 Span::styled(&task.title, title_style),
             ];
 
-            if task.status.as_str() != "Offen" && task.status.as_str() != "Erledigt" {
+            if task.status.as_str() != "Offen"
+                && task.status.as_str() != "Erledigt"
+                && task.status.as_str() != "To Do"
+                && task.status.as_str() != "Done"
+            {
                 spans.push(Span::raw(" "));
                 spans.push(Span::styled(
                     format!("[{}]", task.status.as_str()),
@@ -250,7 +203,7 @@ fn render_list_pane(
         .collect();
 
     let list_block = Block::default()
-        .title(format!(" Aufgaben ({}) ", tasks.len()))
+        .title(format!(" {} ({}) ", messages.pane_tasks(), tasks.len()))
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(Color::White));
@@ -259,9 +212,9 @@ fn render_list_pane(
     frame.render_widget(list, area);
 }
 
-fn render_detail_pane(task: Option<&Task>, area: ratatui::layout::Rect, frame: &mut Frame) {
+fn render_detail_pane(task: Option<&Task>, messages: &Messages, area: Rect, frame: &mut Frame) {
     let block = Block::default()
-        .title(" Details ")
+        .title(messages.pane_details())
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(Color::White));
@@ -270,12 +223,12 @@ fn render_detail_pane(task: Option<&Task>, area: ratatui::layout::Rect, frame: &
         let placeholder = Paragraph::new(vec![
             Line::from(""),
             Line::from(Span::styled(
-                "Keine Aufgabe ausgewählt.",
+                messages.details_empty_title(),
                 Style::default().fg(Color::DarkGray),
             )),
             Line::from(""),
             Line::from(Span::styled(
-                "Drücke [a] um eine neue Aufgabe anzulegen.",
+                messages.details_empty_hint(),
                 Style::default().fg(Color::Gray),
             )),
         ])
@@ -291,7 +244,7 @@ fn render_detail_pane(task: Option<&Task>, area: ratatui::layout::Rect, frame: &
     } else {
         match t.status.as_str().to_lowercase().as_str() {
             "in umsetzung" | "in progress" => Color::Cyan,
-            "in test" | "testing" => Color::LightMagenta,
+            "in test" | "in review" | "testing" => Color::LightMagenta,
             "in planung" | "planned" => Color::Blue,
             _ => Color::Yellow,
         }
@@ -326,7 +279,7 @@ fn render_detail_pane(task: Option<&Task>, area: ratatui::layout::Rect, frame: &
 
     let mut lines = vec![
         Line::from(vec![
-            Span::styled("Titel:      ", Style::default().fg(Color::Cyan)),
+            Span::styled(messages.label_title(), Style::default().fg(Color::Cyan)),
             Span::styled(
                 &t.title,
                 Style::default()
@@ -335,35 +288,35 @@ fn render_detail_pane(task: Option<&Task>, area: ratatui::layout::Rect, frame: &
             ),
         ]),
         Line::from(vec![
-            Span::styled("Status:     ", Style::default().fg(Color::Cyan)),
+            Span::styled(messages.label_status(), Style::default().fg(Color::Cyan)),
             status_span,
         ]),
         Line::from(vec![
-            Span::styled("Priorität:  ", Style::default().fg(Color::Cyan)),
+            Span::styled(messages.label_priority(), Style::default().fg(Color::Cyan)),
             Span::styled(pri_str, Style::default().fg(pri_color)),
         ]),
         Line::from(vec![
-            Span::styled("Tags:       ", Style::default().fg(Color::Cyan)),
+            Span::styled(messages.label_tags(), Style::default().fg(Color::Cyan)),
             Span::styled(tags_str, Style::default().fg(Color::Magenta)),
         ]),
         Line::from(vec![
-            Span::styled("Abschnitt:  ", Style::default().fg(Color::Cyan)),
+            Span::styled(messages.label_section(), Style::default().fg(Color::Cyan)),
             Span::styled(section_str, Style::default().fg(Color::White)),
         ]),
         Line::from(vec![
-            Span::styled("ID:         ", Style::default().fg(Color::DarkGray)),
+            Span::styled(messages.label_id(), Style::default().fg(Color::DarkGray)),
             Span::styled(id_str, Style::default().fg(Color::DarkGray)),
         ]),
         Line::from(""),
         Line::from(Span::styled(
-            "Notizen & Beschreibung:",
+            messages.label_notes(),
             Style::default().fg(Color::Cyan),
         )),
     ];
 
     if t.notes.trim().is_empty() {
         lines.push(Line::from(Span::styled(
-            "(keine Notizen vorhanden)",
+            messages.label_no_notes(),
             Style::default().fg(Color::DarkGray),
         )));
     } else {

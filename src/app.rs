@@ -1,5 +1,9 @@
-use crate::config::{Config, ListLayout, PathResolution, init_tasks_file, resolve_tasks_path};
+use crate::config::{
+    Config, ListLayout, PathResolution, init_tasks_file, init_tasks_file_with_lang,
+    resolve_tasks_path,
+};
 use crate::domain::{Document, Task, TaskStatus};
+use crate::i18n::{LanguageChoice, Messages};
 use crate::storage::{parse, serialize};
 use crate::ui::confirm_modal::{self, ConfirmFocus, ConfirmModalState};
 use crate::ui::kanban::render_kanban_board;
@@ -46,6 +50,7 @@ pub struct App {
 impl App {
     pub fn new(cli_file: Option<&str>, working_dir: PathBuf) -> io::Result<Self> {
         let loaded_config = Config::load_from_dir(&working_dir)?.unwrap_or_default();
+        let messages = Messages::new(loaded_config.language.resolve());
 
         match resolve_tasks_path(cli_file, &working_dir)? {
             PathResolution::Resolved(path) => {
@@ -62,7 +67,7 @@ impl App {
                     config: loaded_config,
                     document,
                     selected_task_index: 0,
-                    status_message: Some("Aufgaben geladen.".to_string()),
+                    status_message: Some(messages.msg_loaded().to_string()),
                     should_quit: false,
                 })
             }
@@ -80,6 +85,10 @@ impl App {
                 should_quit: false,
             }),
         }
+    }
+
+    pub fn messages(&self) -> Messages {
+        Messages::new(self.config.language.resolve())
     }
 
     pub fn handle_key(&mut self, key: KeyEvent) -> io::Result<()> {
@@ -156,8 +165,9 @@ impl App {
         };
 
         if input_path.is_empty() {
+            let err_msg = self.messages().onboarding_err_empty().to_string();
             if let AppView::Onboarding(ref mut s) = self.view {
-                s.error_message = Some("Bitte gib einen Dateinamen an!".to_string());
+                s.error_message = Some(err_msg);
             }
             return Ok(());
         }
@@ -168,8 +178,11 @@ impl App {
             self.working_dir.join(&input_path)
         };
 
-        init_tasks_file(&target_path)?;
-        let config = Config::new(&input_path);
+        let lang = self.config.language.resolve();
+        init_tasks_file_with_lang(&target_path, lang)?;
+        let mut config = Config::new(&input_path).with_language(self.config.language);
+        config.statuses = crate::config::default_statuses_for_lang(lang);
+        config.completed_status = crate::config::default_completed_status_for_lang(lang);
         config.save_to_dir(&self.working_dir)?;
         self.config = config;
 
@@ -177,7 +190,7 @@ impl App {
         self.document = parse(&content);
         self.tasks_file = Some(target_path);
         self.selected_task_index = 0;
-        self.status_message = Some("Datei initialisiert und geladen.".to_string());
+        self.status_message = Some(self.messages().msg_initialized().to_string());
         self.view = AppView::TaskList;
 
         Ok(())
@@ -224,11 +237,10 @@ impl App {
                     let task_id = task.id.clone();
                     self.document.toggle_task(&task_id);
                     self.save_document()?;
-                    self.status_message = Some("Task-Status umgeschaltet.".to_string());
+                    self.status_message = Some(self.messages().msg_task_toggled().to_string());
                 }
             }
             KeyCode::Char('s') => {
-                // Cycle task status through the configured workflow steps
                 let tasks = self.document.tasks();
                 if let Some(task) = tasks.get(self.selected_task_index) {
                     let task_id = task.id.clone();
@@ -236,7 +248,7 @@ impl App {
                         task_mut.cycle_status(&self.config.statuses);
                         let new_status = task_mut.status.to_string();
                         self.save_document()?;
-                        self.status_message = Some(format!("Status geändert auf: {new_status}"));
+                        self.status_message = Some(self.messages().msg_status_changed(&new_status));
                     }
                 }
             }
@@ -250,6 +262,7 @@ impl App {
             KeyCode::Char('c') | KeyCode::Char('o') => {
                 let settings = SettingsState::new(
                     self.config.layout,
+                    self.config.language,
                     self.config.statuses.clone(),
                     self.config.completed_status.clone(),
                 );
@@ -363,8 +376,9 @@ impl App {
         let (task, is_edit) = match &self.view {
             AppView::TaskModal(s) => {
                 if s.title.trim().is_empty() {
+                    let err = self.messages().modal_err_title_empty().to_string();
                     if let AppView::TaskModal(ref mut modal_state) = self.view {
-                        modal_state.error_message = Some("Bitte gib einen Titel an!".to_string());
+                        modal_state.error_message = Some(err);
                     }
                     return Ok(());
                 }
@@ -375,7 +389,7 @@ impl App {
 
         if is_edit {
             self.document.update_task(task);
-            self.status_message = Some("Aufgabe aktualisiert.".to_string());
+            self.status_message = Some(self.messages().msg_task_updated().to_string());
         } else {
             let section = task.section.clone();
             self.document.add_task(task, section.as_deref());
@@ -383,7 +397,7 @@ impl App {
             if tasks_len > 0 {
                 self.selected_task_index = tasks_len - 1;
             }
-            self.status_message = Some("Neue Aufgabe erstellt.".to_string());
+            self.status_message = Some(self.messages().msg_task_created().to_string());
         }
 
         self.save_document()?;
@@ -405,7 +419,7 @@ impl App {
             KeyCode::Tab | KeyCode::Left | KeyCode::Right => {
                 state.toggle_focus();
             }
-            KeyCode::Enter => match state.focus {
+            KeyCode::Enter | KeyCode::Char(' ') => match state.focus {
                 ConfirmFocus::Confirm => {
                     let task_id = state.task_id.clone();
                     self.document.remove_task(&task_id);
@@ -414,23 +428,7 @@ impl App {
                         self.selected_task_index = task_count - 1;
                     }
                     self.save_document()?;
-                    self.status_message = Some("Aufgabe gelöscht.".to_string());
-                    self.view = AppView::TaskList;
-                }
-                ConfirmFocus::Cancel => {
-                    self.view = AppView::TaskList;
-                }
-            },
-            KeyCode::Char(' ') => match state.focus {
-                ConfirmFocus::Confirm => {
-                    let task_id = state.task_id.clone();
-                    self.document.remove_task(&task_id);
-                    let task_count = self.document.tasks().len();
-                    if self.selected_task_index >= task_count && task_count > 0 {
-                        self.selected_task_index = task_count - 1;
-                    }
-                    self.save_document()?;
-                    self.status_message = Some("Aufgabe gelöscht.".to_string());
+                    self.status_message = Some(self.messages().msg_task_deleted().to_string());
                     self.view = AppView::TaskList;
                 }
                 ConfirmFocus::Cancel => {
@@ -444,6 +442,7 @@ impl App {
     }
 
     fn handle_settings_key(&mut self, key: KeyEvent) -> io::Result<()> {
+        let messages = self.messages();
         let state = match &mut self.view {
             AppView::Settings(s) => s,
             _ => return Ok(()),
@@ -456,7 +455,7 @@ impl App {
                     state.cancel_dialog();
                 }
                 KeyCode::Enter => {
-                    state.confirm_dialog();
+                    state.confirm_dialog(&messages);
                 }
                 KeyCode::Char(c) => {
                     if let Some(dialog) = &mut state.editing_dialog {
@@ -482,7 +481,8 @@ impl App {
             }
             KeyCode::Tab => {
                 state.focus = match state.focus {
-                    SettingsFocus::LayoutToggle => SettingsFocus::StatusList,
+                    SettingsFocus::LayoutToggle => SettingsFocus::LanguageToggle,
+                    SettingsFocus::LanguageToggle => SettingsFocus::StatusList,
                     SettingsFocus::StatusList => SettingsFocus::SaveButton,
                     SettingsFocus::SaveButton => SettingsFocus::BackButton,
                     SettingsFocus::BackButton => SettingsFocus::LayoutToggle,
@@ -491,28 +491,43 @@ impl App {
             KeyCode::BackTab => {
                 state.focus = match state.focus {
                     SettingsFocus::LayoutToggle => SettingsFocus::BackButton,
-                    SettingsFocus::StatusList => SettingsFocus::LayoutToggle,
+                    SettingsFocus::LanguageToggle => SettingsFocus::LayoutToggle,
+                    SettingsFocus::StatusList => SettingsFocus::LanguageToggle,
                     SettingsFocus::SaveButton => SettingsFocus::StatusList,
                     SettingsFocus::BackButton => SettingsFocus::SaveButton,
                 };
             }
-            KeyCode::Left | KeyCode::Right => {
-                if state.focus == SettingsFocus::LayoutToggle {
-                    state.toggle_layout();
-                }
-            }
-            KeyCode::Char('1') => {
-                if state.focus == SettingsFocus::LayoutToggle {
+            KeyCode::Left | KeyCode::Right => match state.focus {
+                SettingsFocus::LayoutToggle => state.toggle_layout(),
+                SettingsFocus::LanguageToggle => state.cycle_language(),
+                _ => {}
+            },
+            KeyCode::Char('1') => match state.focus {
+                SettingsFocus::LayoutToggle => {
                     state.layout = ListLayout::Horizontal;
-                    state.status_message =
-                        Some("Layout geändert auf: Nebeneinander (Horizontal)".to_string());
+                    state.status_message = Some("Layout: Horizontal".to_string());
                 }
-            }
-            KeyCode::Char('2') => {
-                if state.focus == SettingsFocus::LayoutToggle {
+                SettingsFocus::LanguageToggle => {
+                    state.language = LanguageChoice::Auto;
+                    state.status_message = Some("Language: Auto (System)".to_string());
+                }
+                _ => {}
+            },
+            KeyCode::Char('2') => match state.focus {
+                SettingsFocus::LayoutToggle => {
                     state.layout = ListLayout::Vertical;
-                    state.status_message =
-                        Some("Layout geändert auf: Untereinander (Vertikal)".to_string());
+                    state.status_message = Some("Layout: Vertical".to_string());
+                }
+                SettingsFocus::LanguageToggle => {
+                    state.language = LanguageChoice::De;
+                    state.status_message = Some("Language: Deutsch".to_string());
+                }
+                _ => {}
+            },
+            KeyCode::Char('3') => {
+                if state.focus == SettingsFocus::LanguageToggle {
+                    state.language = LanguageChoice::En;
+                    state.status_message = Some("Language: English".to_string());
                 }
             }
             KeyCode::Up | KeyCode::Char('k') => {
@@ -554,11 +569,14 @@ impl App {
                 state.open_edit_dialog();
             }
             KeyCode::Char('d') => {
-                state.remove_selected();
+                state.remove_selected(&messages);
             }
             KeyCode::Char(' ') => match state.focus {
                 SettingsFocus::LayoutToggle => {
                     state.toggle_layout();
+                }
+                SettingsFocus::LanguageToggle => {
+                    state.cycle_language();
                 }
                 SettingsFocus::StatusList => {
                     state.set_selected_as_completed();
@@ -573,6 +591,9 @@ impl App {
             KeyCode::Enter => match state.focus {
                 SettingsFocus::LayoutToggle => {
                     state.toggle_layout();
+                }
+                SettingsFocus::LanguageToggle => {
+                    state.cycle_language();
                 }
                 SettingsFocus::StatusList => {
                     state.open_edit_dialog();
@@ -591,17 +612,23 @@ impl App {
     }
 
     fn save_settings(&mut self) -> io::Result<()> {
-        let (layout, statuses, completed) = match &self.view {
-            AppView::Settings(s) => (s.layout, s.statuses.clone(), s.completed_status.clone()),
+        let (layout, language, statuses, completed) = match &self.view {
+            AppView::Settings(s) => (
+                s.layout,
+                s.language,
+                s.statuses.clone(),
+                s.completed_status.clone(),
+            ),
             _ => return Ok(()),
         };
 
         self.config.layout = layout;
+        self.config.language = language;
         self.config.statuses = statuses;
         self.config.completed_status = completed;
         self.config.save_to_dir(&self.working_dir)?;
 
-        self.status_message = Some("Einstellungen gespeichert.".to_string());
+        self.status_message = Some(self.messages().msg_settings_saved().to_string());
         self.view = AppView::TaskList;
 
         Ok(())
@@ -620,7 +647,9 @@ impl App {
                     true
                 } else if status_name.eq_ignore_ascii_case(&self.config.completed_status) {
                     t.status.is_done()
-                } else if status_name.eq_ignore_ascii_case("offen") {
+                } else if status_name.eq_ignore_ascii_case("offen")
+                    || status_name.eq_ignore_ascii_case("to do")
+                {
                     !t.status.is_done()
                         && !self
                             .config
@@ -650,6 +679,7 @@ impl App {
             KeyCode::Char('c') | KeyCode::Char('o') => {
                 let settings = SettingsState::new(
                     self.config.layout,
+                    self.config.language,
                     self.config.statuses.clone(),
                     self.config.completed_status.clone(),
                 );
@@ -715,7 +745,7 @@ impl App {
                     let task_id = task.id.clone();
                     self.document.toggle_task(&task_id);
                     self.save_document()?;
-                    self.status_message = Some("Task-Status umgeschaltet.".to_string());
+                    self.status_message = Some(self.messages().msg_task_toggled().to_string());
                 }
             }
             _ => {}
@@ -752,7 +782,7 @@ impl App {
         if let Some(task_mut) = self.document.find_task_mut(&target_id) {
             task_mut.status = TaskStatus::new(&new_status);
             self.save_document()?;
-            self.status_message = Some(format!("Aufgabe verschoben nach '{new_status}'."));
+            self.status_message = Some(self.messages().msg_task_shifted(&new_status));
             self.kanban_col_index = new_col;
             let dest_len = self.get_kanban_tasks(new_col).len();
             self.kanban_row_index = dest_len.saturating_sub(1);
@@ -770,14 +800,16 @@ impl App {
     }
 
     pub fn render(&self, frame: &mut Frame) {
+        let messages = self.messages();
+
         // Base view: TaskList, Onboarding or Settings
         match &self.view {
             AppView::Onboarding(state) => {
-                onboarding::render(state, frame);
+                onboarding::render(state, &messages, frame);
                 return;
             }
             AppView::Settings(state) => {
-                settings::render(state, frame);
+                settings::render(state, &messages, frame);
                 return;
             }
             AppView::TaskList | AppView::TaskModal(_) | AppView::ConfirmDelete(_) => {
@@ -789,6 +821,7 @@ impl App {
                             self.config.layout,
                             self.tasks_file.as_deref(),
                             self.status_message.as_deref(),
+                            &messages,
                             frame,
                         );
                     }
@@ -802,6 +835,7 @@ impl App {
                                 selected_row: self.kanban_row_index,
                                 tasks_file: self.tasks_file.as_deref(),
                                 status_message: self.status_message.as_deref(),
+                                messages: &messages,
                             },
                             frame,
                         );
@@ -813,10 +847,10 @@ impl App {
         // Overlay Modals
         match &self.view {
             AppView::TaskModal(form_state) => {
-                task_modal::render(form_state, frame);
+                task_modal::render(form_state, &messages, frame);
             }
             AppView::ConfirmDelete(confirm_state) => {
-                confirm_modal::render(confirm_state, frame);
+                confirm_modal::render(confirm_state, &messages, frame);
             }
             _ => {}
         }

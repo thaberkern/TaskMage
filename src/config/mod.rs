@@ -1,3 +1,4 @@
+use crate::i18n::{Language, LanguageChoice};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io;
@@ -6,18 +7,38 @@ use std::path::{Path, PathBuf};
 pub const CONFIG_FILE_NAME: &str = ".taskmage.toml";
 pub const DEFAULT_TASKS_FILE: &str = "TASKS.md";
 
+pub fn default_statuses_for_lang(lang: Language) -> Vec<String> {
+    match lang {
+        Language::De => vec![
+            "In Planung".to_string(),
+            "Offen".to_string(),
+            "In Umsetzung".to_string(),
+            "In Test".to_string(),
+            "Erledigt".to_string(),
+        ],
+        Language::En => vec![
+            "Planned".to_string(),
+            "To Do".to_string(),
+            "In Progress".to_string(),
+            "In Review".to_string(),
+            "Done".to_string(),
+        ],
+    }
+}
+
+pub fn default_completed_status_for_lang(lang: Language) -> String {
+    match lang {
+        Language::De => "Erledigt".to_string(),
+        Language::En => "Done".to_string(),
+    }
+}
+
 pub fn default_statuses() -> Vec<String> {
-    vec![
-        "In Planung".to_string(),
-        "Offen".to_string(),
-        "In Umsetzung".to_string(),
-        "In Test".to_string(),
-        "Erledigt".to_string(),
-    ]
+    default_statuses_for_lang(LanguageChoice::Auto.resolve())
 }
 
 pub fn default_completed_status() -> String {
-    "Erledigt".to_string()
+    default_completed_status_for_lang(LanguageChoice::Auto.resolve())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -44,12 +65,28 @@ impl ListLayout {
     }
 }
 
-pub const STARTER_TEMPLATE: &str = r#"# Aufgaben
+pub const STARTER_TEMPLATE_DE: &str = r#"# Aufgaben
 
 ## Offen
 - [ ] Erste Aufgabe in TaskMage ausprobieren @status("In Umsetzung") #willkommen !medium <!-- id: t-welcome -->
   Willkommen bei TaskMage! Nutze [Space] zum Abhaken, [s] zum Weiterschalten des Status, [a] für neue Aufgaben, [e] zum Bearbeiten und [q] zum Beenden.
 "#;
+
+pub const STARTER_TEMPLATE_EN: &str = r#"# Tasks
+
+## To Do
+- [ ] Try out your first task in TaskMage @status("In Progress") #welcome !medium <!-- id: t-welcome -->
+  Welcome to TaskMage! Use [Space] to check off, [s] to cycle status, [a] to add tasks, [e] to edit, and [q] to quit.
+"#;
+
+pub fn starter_template_for_lang(lang: Language) -> &'static str {
+    match lang {
+        Language::De => STARTER_TEMPLATE_DE,
+        Language::En => STARTER_TEMPLATE_EN,
+    }
+}
+
+pub const STARTER_TEMPLATE: &str = STARTER_TEMPLATE_DE;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Config {
@@ -60,26 +97,32 @@ pub struct Config {
     pub completed_status: String,
     #[serde(default)]
     pub layout: ListLayout,
+    #[serde(default)]
+    pub language: LanguageChoice,
 }
 
 impl Default for Config {
     fn default() -> Self {
+        let lang = LanguageChoice::Auto.resolve();
         Self {
             tasks_file: DEFAULT_TASKS_FILE.to_string(),
-            statuses: default_statuses(),
-            completed_status: default_completed_status(),
+            statuses: default_statuses_for_lang(lang),
+            completed_status: default_completed_status_for_lang(lang),
             layout: ListLayout::default(),
+            language: LanguageChoice::default(),
         }
     }
 }
 
 impl Config {
     pub fn new(tasks_file: impl Into<String>) -> Self {
+        let lang = LanguageChoice::Auto.resolve();
         Self {
             tasks_file: tasks_file.into(),
-            statuses: default_statuses(),
-            completed_status: default_completed_status(),
+            statuses: default_statuses_for_lang(lang),
+            completed_status: default_completed_status_for_lang(lang),
             layout: ListLayout::default(),
+            language: LanguageChoice::default(),
         }
     }
 
@@ -91,6 +134,11 @@ impl Config {
 
     pub fn with_layout(mut self, layout: ListLayout) -> Self {
         self.layout = layout;
+        self
+    }
+
+    pub fn with_language(mut self, language: LanguageChoice) -> Self {
+        self.language = language;
         self
     }
 
@@ -123,6 +171,11 @@ impl Config {
 
 /// Initializes a markdown tasks file with the default starter template if it does not already exist.
 pub fn init_tasks_file(path: &Path) -> io::Result<bool> {
+    init_tasks_file_with_lang(path, LanguageChoice::Auto.resolve())
+}
+
+/// Initializes a markdown tasks file with a language-specific starter template if it does not already exist.
+pub fn init_tasks_file_with_lang(path: &Path, lang: Language) -> io::Result<bool> {
     if path.exists() {
         return Ok(false);
     }
@@ -133,7 +186,7 @@ pub fn init_tasks_file(path: &Path) -> io::Result<bool> {
         fs::create_dir_all(parent)?;
     }
 
-    fs::write(path, STARTER_TEMPLATE)?;
+    fs::write(path, starter_template_for_lang(lang))?;
     Ok(true)
 }
 

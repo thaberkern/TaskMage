@@ -43,12 +43,23 @@ fn test_init_tasks_file() {
     assert!(task_path.is_file());
 
     let content = fs::read_to_string(&task_path).unwrap();
-    assert!(content.contains("# Aufgaben"));
+    assert!(content.contains("# Aufgaben") || content.contains("# Tasks"));
     assert!(content.contains("<!-- id: t-welcome -->"));
 
     // Second initialization should not overwrite, return false
     let created_again = init_tasks_file(&task_path).unwrap();
     assert!(!created_again);
+
+    // Verify language-specific initialization explicitly
+    let de_path = dir.path().join("DE_TASKS.md");
+    taskmage::config::init_tasks_file_with_lang(&de_path, taskmage::i18n::Language::De).unwrap();
+    let de_content = fs::read_to_string(&de_path).unwrap();
+    assert!(de_content.contains("# Aufgaben"));
+
+    let en_path = dir.path().join("EN_TASKS.md");
+    taskmage::config::init_tasks_file_with_lang(&en_path, taskmage::i18n::Language::En).unwrap();
+    let en_content = fs::read_to_string(&en_path).unwrap();
+    assert!(en_content.contains("# Tasks"));
 }
 
 #[test]
@@ -95,4 +106,36 @@ fn test_config_layout_serialization() {
 
     let loaded = Config::load_from_dir(dir_path).unwrap().unwrap();
     assert_eq!(loaded.layout, taskmage::config::ListLayout::Vertical);
+}
+
+#[test]
+fn test_i18n_language_choice_and_templates() {
+    use taskmage::config::{
+        default_completed_status_for_lang, default_statuses_for_lang, starter_template_for_lang,
+    };
+    use taskmage::i18n::{Language, LanguageChoice};
+
+    assert_eq!(LanguageChoice::De.resolve(), Language::De);
+    assert_eq!(LanguageChoice::En.resolve(), Language::En);
+
+    let tmpl_de = starter_template_for_lang(Language::De);
+    assert!(tmpl_de.contains("# Aufgaben"));
+    assert!(tmpl_de.contains("Erste Aufgabe"));
+
+    let tmpl_en = starter_template_for_lang(Language::En);
+    assert!(tmpl_en.contains("# Tasks"));
+    assert!(tmpl_en.contains("Try out your first task"));
+
+    let statuses_en = default_statuses_for_lang(Language::En);
+    assert!(statuses_en.contains(&"In Progress".to_string()));
+    assert_eq!(default_completed_status_for_lang(Language::En), "Done");
+
+    let dir = tempdir().unwrap();
+    let dir_path = dir.path();
+
+    let config = Config::new("tasks.md").with_language(LanguageChoice::En);
+    config.save_to_dir(dir_path).unwrap();
+
+    let loaded = Config::load_from_dir(dir_path).unwrap().unwrap();
+    assert_eq!(loaded.language, LanguageChoice::En);
 }

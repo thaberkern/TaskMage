@@ -55,8 +55,11 @@
   - Seamless tab switching between List view and Kanban board with keys `1` and `2`.
   - Shift cards instantly between status columns using `Shift + ←` / `Shift + →` (or `H` / `L`) with immediate auto-save.
 - 🔄 **Customizable Workflow Statuses**:
-  - Supports custom pipelines: `In Planung` → `Offen` → `In Umsetzung` → `In Test` → `Erledigt`.
+  - Supports custom pipelines: `In Planung` → `Offen` → `In Umsetzung` → `In Test` → `Erledigt` (or `Planned` → `To Do` → `In Progress` → `In Review` → `Done`).
   - Fully reorderable and editable in the interactive Settings screen or `.taskmage.toml`.
+- 🌐 **Multilingual Support (German & English)**:
+  - Automatically detects your OS system language (`de` or `en`) with in-app Settings override.
+  - Dynamically initializes German or English starter templates and default status pipelines on first run.
 - ⚙️ **Interactive Settings Screen (`c` / `o`)**:
   - Manage your status pipeline: add (`a`), rename (`e`), delete (`d`), and reorder (`K`/`J` or `Shift+↑`/`Shift+↓`).
   - Toggle between horizontal and vertical list layouts with a single keypress.
@@ -289,6 +292,9 @@ completed_status = "Erledigt"
 
 # View layout orientation: "horizontal" (side-by-side) or "vertical" (stacked)
 layout = "horizontal"
+
+# Language: "auto" (detect OS locale), "de" (German), or "en" (English)
+language = "auto"
 ```
 
 You can customize this configuration directly or interactively through the in-app Settings screen (`c`).

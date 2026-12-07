@@ -35,9 +35,10 @@ fn test_app_first_start_onboarding_and_confirm() {
 
     // Document should contain the starter template task
     assert_eq!(app.document.tasks().len(), 1);
-    assert_eq!(
-        app.document.tasks()[0].title,
-        "Erste Aufgabe in TaskMage ausprobieren"
+    let title = &app.document.tasks()[0].title;
+    assert!(
+        title == "Erste Aufgabe in TaskMage ausprobieren"
+            || title == "Try out your first task in TaskMage"
     );
 }
 
@@ -186,6 +187,18 @@ fn test_app_cycle_status_workflow() {
     let dir = tempdir().unwrap();
     let dir_path = dir.path().to_path_buf();
 
+    let config = taskmage::Config::new("tasks.md").with_statuses(
+        vec![
+            "In Planung".to_string(),
+            "Offen".to_string(),
+            "In Umsetzung".to_string(),
+            "In Test".to_string(),
+            "Erledigt".to_string(),
+        ],
+        "Erledigt",
+    );
+    config.save_to_dir(&dir_path).unwrap();
+
     let file_path = dir_path.join("tasks.md");
     fs::write(
         &file_path,
@@ -236,15 +249,19 @@ fn test_app_settings_view_and_modify_statuses() {
     // 2. Toggle layout orientation to Vertical
     app.handle_key(key(KeyCode::Char('2'))).unwrap();
 
-    // 3. Tab to focus StatusList
+    // 3. Tab to LanguageToggle and select English (3)
+    app.handle_key(key(KeyCode::Tab)).unwrap();
+    app.handle_key(key(KeyCode::Char('3'))).unwrap();
+
+    // 4. Tab to focus StatusList
     app.handle_key(key(KeyCode::Tab)).unwrap();
 
-    // 4. Add new status "In Review"
+    // 5. Add new status "QA Verification"
     app.handle_key(key(KeyCode::Char('a'))).unwrap();
     if let AppView::Settings(ref mut s) = app.view {
         assert!(s.editing_dialog.is_some());
         if let Some(ref mut d) = s.editing_dialog {
-            d.input = "In Review".to_string();
+            d.input = "QA Verification".to_string();
         }
     }
     // Confirm add dialog
@@ -252,45 +269,59 @@ fn test_app_settings_view_and_modify_statuses() {
 
     if let AppView::Settings(ref s) = app.view {
         assert!(s.editing_dialog.is_none());
-        assert!(s.statuses.contains(&"In Review".to_string()));
+        assert!(s.statuses.contains(&"QA Verification".to_string()));
     }
 
-    // 5. Move "In Review" up with 'K'
+    // 6. Move "QA Verification" up with 'K'
     if let AppView::Settings(ref mut s) = app.view {
         let last_idx = s.statuses.len() - 1;
         s.selected_index = last_idx;
     }
     app.handle_key(key(KeyCode::Char('K'))).unwrap();
 
-    // 6. Set as completed status with Space
+    // 7. Set as completed status with Space
     app.handle_key(key(KeyCode::Char(' '))).unwrap();
     if let AppView::Settings(ref s) = app.view {
-        assert_eq!(s.completed_status, "In Review");
+        assert_eq!(s.completed_status, "QA Verification");
     }
 
-    // 7. Navigate to Save button (Tab) and press Enter
+    // 8. Navigate to Save button (Tab) and press Enter
     app.handle_key(key(KeyCode::Tab)).unwrap();
     app.handle_key(key(KeyCode::Enter)).unwrap();
 
     // Should return to TaskList and update config
     assert!(matches!(app.view, AppView::TaskList));
     assert_eq!(app.config.layout, taskmage::config::ListLayout::Vertical);
-    assert!(app.config.statuses.contains(&"In Review".to_string()));
-    assert_eq!(app.config.completed_status, "In Review");
+    assert_eq!(app.config.language, taskmage::i18n::LanguageChoice::En);
+    assert!(app.config.statuses.contains(&"QA Verification".to_string()));
+    assert_eq!(app.config.completed_status, "QA Verification");
 
     // Check .taskmage.toml was written to disk
     let config_file = dir_path.join(".taskmage.toml");
     assert!(config_file.is_file());
     let config_content = fs::read_to_string(&config_file).unwrap();
     assert!(config_content.contains("layout = \"vertical\""));
-    assert!(config_content.contains("In Review"));
-    assert!(config_content.contains("completed_status = \"In Review\""));
+    assert!(config_content.contains("language = \"en\""));
+    assert!(config_content.contains("QA Verification"));
+    assert!(config_content.contains("completed_status = \"QA Verification\""));
 }
 
 #[test]
 fn test_app_kanban_board_tab_navigation_and_card_shift() {
     let dir = tempdir().unwrap();
     let dir_path = dir.path().to_path_buf();
+
+    let config = taskmage::Config::new("tasks.md").with_statuses(
+        vec![
+            "In Planung".to_string(),
+            "Offen".to_string(),
+            "In Umsetzung".to_string(),
+            "In Test".to_string(),
+            "Erledigt".to_string(),
+        ],
+        "Erledigt",
+    );
+    config.save_to_dir(&dir_path).unwrap();
 
     let file_path = dir_path.join("tasks.md");
     fs::write(

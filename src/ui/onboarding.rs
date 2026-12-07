@@ -52,7 +52,7 @@ impl OnboardingState {
     }
 }
 
-pub fn render(state: &OnboardingState, frame: &mut Frame) {
+pub fn render(state: &OnboardingState, messages: &crate::i18n::Messages, frame: &mut Frame) {
     let area = frame.area();
 
     // Center popup calculation
@@ -73,7 +73,10 @@ pub fn render(state: &OnboardingState, frame: &mut Frame) {
                     .fg(Color::Cyan)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::styled("— Ersteinrichtung ", Style::default().fg(Color::White)),
+            Span::styled(
+                messages.onboarding_title(),
+                Style::default().fg(Color::White),
+            ),
         ]))
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
@@ -94,11 +97,9 @@ pub fn render(state: &OnboardingState, frame: &mut Frame) {
 
     // 1. Description
     let desc = Paragraph::new(vec![
-        Line::from(Span::raw(
-            "Keine Aufgaben-Datei (.taskmage.toml) im Verzeichnis gefunden.",
-        )),
+        Line::from(Span::raw(messages.onboarding_desc_1())),
         Line::from(Span::styled(
-            "Gib den Namen oder Pfad für deine Markdown-Aufgabendatei an:",
+            messages.onboarding_desc_2(),
             Style::default().fg(Color::Gray),
         )),
     ])
@@ -113,7 +114,7 @@ pub fn render(state: &OnboardingState, frame: &mut Frame) {
     };
 
     let input_block = Block::default()
-        .title(" Speicherort & Dateiname ")
+        .title(messages.onboarding_input_title())
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(input_border_color));
@@ -179,7 +180,7 @@ pub fn render(state: &OnboardingState, frame: &mut Frame) {
         Style::default().fg(Color::Green)
     };
 
-    let save_btn = Paragraph::new(Line::from(" [ Erstellen & Starten ] "))
+    let save_btn = Paragraph::new(Line::from(messages.onboarding_btn_save()))
         .alignment(Alignment::Center)
         .block(
             Block::default()
@@ -198,7 +199,7 @@ pub fn render(state: &OnboardingState, frame: &mut Frame) {
         Style::default().fg(Color::Red)
     };
 
-    let cancel_btn = Paragraph::new(Line::from(" [ Abbrechen ] "))
+    let cancel_btn = Paragraph::new(Line::from(messages.onboarding_btn_cancel()))
         .alignment(Alignment::Center)
         .block(
             Block::default()

@@ -1,4 +1,5 @@
 use crate::config::ListLayout;
+use crate::i18n::{LanguageChoice, Messages};
 use ratatui::{
     Frame,
     layout::{Alignment, Constraint, Direction, Layout, Rect},
@@ -10,6 +11,7 @@ use ratatui::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingsFocus {
     LayoutToggle,
+    LanguageToggle,
     StatusList,
     SaveButton,
     BackButton,
@@ -25,6 +27,7 @@ pub struct StatusDialogState {
 #[derive(Debug, Clone)]
 pub struct SettingsState {
     pub layout: ListLayout,
+    pub language: LanguageChoice,
     pub statuses: Vec<String>,
     pub completed_status: String,
     pub selected_index: usize,
@@ -34,9 +37,15 @@ pub struct SettingsState {
 }
 
 impl SettingsState {
-    pub fn new(layout: ListLayout, statuses: Vec<String>, completed_status: String) -> Self {
+    pub fn new(
+        layout: ListLayout,
+        language: LanguageChoice,
+        statuses: Vec<String>,
+        completed_status: String,
+    ) -> Self {
         Self {
             layout,
+            language,
             statuses,
             completed_status,
             selected_index: 0,
@@ -48,7 +57,16 @@ impl SettingsState {
 
     pub fn toggle_layout(&mut self) {
         self.layout = self.layout.toggle();
-        self.status_message = Some(format!("Layout geändert auf: {}", self.layout.label()));
+        self.status_message = Some(format!("Layout: {}", self.layout.label()));
+    }
+
+    pub fn cycle_language(&mut self) {
+        self.language = match self.language {
+            LanguageChoice::Auto => LanguageChoice::De,
+            LanguageChoice::De => LanguageChoice::En,
+            LanguageChoice::En => LanguageChoice::Auto,
+        };
+        self.status_message = Some(format!("Language: {}", self.language.label()));
     }
 
     pub fn move_selected_up(&mut self) {
@@ -56,7 +74,7 @@ impl SettingsState {
             self.statuses
                 .swap(self.selected_index, self.selected_index - 1);
             self.selected_index -= 1;
-            self.status_message = Some("Reihenfolge geändert.".to_string());
+            self.status_message = Some("Order changed.".to_string());
         }
     }
 
@@ -65,21 +83,20 @@ impl SettingsState {
             self.statuses
                 .swap(self.selected_index, self.selected_index + 1);
             self.selected_index += 1;
-            self.status_message = Some("Reihenfolge geändert.".to_string());
+            self.status_message = Some("Order changed.".to_string());
         }
     }
 
     pub fn set_selected_as_completed(&mut self) {
         if let Some(st) = self.statuses.get(self.selected_index) {
             self.completed_status = st.clone();
-            self.status_message = Some(format!("'{st}' als Abschluss-Status festgelegt."));
+            self.status_message = Some(format!("'{st}' set as completed status."));
         }
     }
 
-    pub fn remove_selected(&mut self) -> bool {
+    pub fn remove_selected(&mut self, messages: &Messages) -> bool {
         if self.statuses.len() <= 2 {
-            self.status_message =
-                Some("Mindestens 2 Status-Werte müssen erhalten bleiben!".to_string());
+            self.status_message = Some(messages.settings_err_min_statuses().to_string());
             return false;
         }
 
@@ -94,7 +111,7 @@ impl SettingsState {
             self.selected_index = self.statuses.len() - 1;
         }
 
-        self.status_message = Some(format!("Status '{removed}' entfernt."));
+        self.status_message = Some(format!("Status '{removed}' removed."));
         true
     }
 
@@ -116,14 +133,14 @@ impl SettingsState {
         }
     }
 
-    pub fn confirm_dialog(&mut self) -> bool {
+    pub fn confirm_dialog(&mut self, messages: &Messages) -> bool {
         let Some(dialog) = &mut self.editing_dialog else {
             return false;
         };
 
         let trimmed = dialog.input.trim().to_string();
         if trimmed.is_empty() {
-            dialog.error_message = Some("Name darf nicht leer sein!".to_string());
+            dialog.error_message = Some(messages.settings_err_empty().to_string());
             return false;
         }
 
@@ -133,19 +150,19 @@ impl SettingsState {
                 .iter()
                 .any(|s| s.eq_ignore_ascii_case(&trimmed))
             {
-                dialog.error_message = Some("Status existiert bereits!".to_string());
+                dialog.error_message = Some(messages.settings_err_exists().to_string());
                 return false;
             }
             self.statuses.push(trimmed.clone());
             self.selected_index = self.statuses.len() - 1;
-            self.status_message = Some(format!("Status '{trimmed}' hinzugefügt."));
+            self.status_message = Some(format!("Status '{trimmed}' added."));
         } else {
             let old_name = self.statuses[self.selected_index].clone();
             if self.completed_status == old_name {
                 self.completed_status = trimmed.clone();
             }
             self.statuses[self.selected_index] = trimmed.clone();
-            self.status_message = Some(format!("Status in '{trimmed}' umbenannt."));
+            self.status_message = Some(format!("Status renamed to '{trimmed}'."));
         }
 
         self.editing_dialog = None;
@@ -157,7 +174,7 @@ impl SettingsState {
     }
 }
 
-pub fn render(state: &SettingsState, frame: &mut Frame) {
+pub fn render(state: &SettingsState, messages: &Messages, frame: &mut Frame) {
     let area = frame.area();
 
     let chunks = Layout::default()
@@ -165,9 +182,10 @@ pub fn render(state: &SettingsState, frame: &mut Frame) {
         .constraints([
             Constraint::Length(3), // Header
             Constraint::Length(3), // Layout Setting
-            Constraint::Min(6),    // Body (Statuses & Help)
+            Constraint::Length(3), // Language Setting
+            Constraint::Min(6),    // Statuses & Help
             Constraint::Length(3), // Action buttons
-            Constraint::Length(3), // Dedicated Footer
+            Constraint::Length(3), // Footer / Shortcuts
         ])
         .split(area);
 
@@ -181,7 +199,7 @@ pub fn render(state: &SettingsState, frame: &mut Frame) {
         ),
         Span::styled("• ", Style::default().fg(Color::DarkGray)),
         Span::styled(
-            "Einstellungen (.taskmage.toml)",
+            messages.settings_header(),
             Style::default().fg(Color::Yellow),
         ),
     ]))
@@ -195,7 +213,7 @@ pub fn render(state: &SettingsState, frame: &mut Frame) {
 
     // 2. Layout Orientation Setting
     let is_layout_focused = state.focus == SettingsFocus::LayoutToggle;
-    let layout_border_color = if is_layout_focused {
+    let layout_border = if is_layout_focused {
         Color::Yellow
     } else {
         Color::DarkGray
@@ -224,35 +242,93 @@ pub fn render(state: &SettingsState, frame: &mut Frame) {
 
     let layout_line = Line::from(vec![
         Span::styled(
-            " Ausrichtung der Aufgaben & Details:  ",
+            messages.settings_layout_label(),
             Style::default().fg(Color::White),
         ),
-        Span::styled(" [ 1: Nebeneinander (Horizontal) ] ", horiz_style),
+        Span::styled(messages.settings_layout_horiz(), horiz_style),
         Span::raw("   "),
-        Span::styled(" [ 2: Untereinander (Vertikal) ] ", vert_style),
+        Span::styled(messages.settings_layout_vert(), vert_style),
         Span::styled(
-            "  (Umschalten mit [Space/1/2])",
+            messages.settings_layout_hint(),
             Style::default().fg(Color::DarkGray),
         ),
     ]);
 
     let layout_block = Block::default()
-        .title(" 📐 Ansichts-Layout ")
+        .title(messages.settings_layout_title())
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(layout_border_color));
+        .border_style(Style::default().fg(layout_border));
     let layout_p = Paragraph::new(layout_line).block(layout_block);
     frame.render_widget(layout_p, chunks[1]);
 
-    // 3. Body: Two columns (Left: Status List, Right: Instructions & Help)
+    // 3. Language Setting
+    let is_lang_focused = state.focus == SettingsFocus::LanguageToggle;
+    let lang_border = if is_lang_focused {
+        Color::Yellow
+    } else {
+        Color::DarkGray
+    };
+
+    let auto_style = if state.language == LanguageChoice::Auto {
+        Style::default()
+            .fg(Color::Black)
+            .bg(Color::Cyan)
+            .add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(Color::Gray)
+    };
+
+    let de_style = if state.language == LanguageChoice::De {
+        Style::default()
+            .fg(Color::Black)
+            .bg(Color::Cyan)
+            .add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(Color::Gray)
+    };
+
+    let en_style = if state.language == LanguageChoice::En {
+        Style::default()
+            .fg(Color::Black)
+            .bg(Color::Cyan)
+            .add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(Color::Gray)
+    };
+
+    let lang_line = Line::from(vec![
+        Span::styled(
+            messages.settings_lang_label(),
+            Style::default().fg(Color::White),
+        ),
+        Span::styled(" [ 1: Auto (System) ] ", auto_style),
+        Span::raw("   "),
+        Span::styled(" [ 2: Deutsch ] ", de_style),
+        Span::raw("   "),
+        Span::styled(" [ 3: English ] ", en_style),
+        Span::styled(
+            "  (Toggle with [Space/1/2/3])",
+            Style::default().fg(Color::DarkGray),
+        ),
+    ]);
+
+    let lang_block = Block::default()
+        .title(messages.settings_lang_title())
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(lang_border));
+    let lang_p = Paragraph::new(lang_line).block(lang_block);
+    frame.render_widget(lang_p, chunks[2]);
+
+    // 4. Status List & Help Box
     let body_chunks = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(55), Constraint::Percentage(45)])
-        .split(chunks[2]);
+        .split(chunks[3]);
 
-    // Status List
     let is_list_focused = state.focus == SettingsFocus::StatusList;
-    let list_border_color = if is_list_focused {
+    let list_border = if is_list_focused {
         Color::Yellow
     } else {
         Color::DarkGray
@@ -285,7 +361,7 @@ pub fn render(state: &SettingsState, frame: &mut Frame) {
             if is_completed {
                 spans.push(Span::raw(" "));
                 spans.push(Span::styled(
-                    "[✓ Abschluss-Status]",
+                    messages.settings_completed_badge(),
                     Style::default()
                         .fg(Color::Green)
                         .add_modifier(Modifier::BOLD),
@@ -297,24 +373,24 @@ pub fn render(state: &SettingsState, frame: &mut Frame) {
         .collect();
 
     let list_block = Block::default()
-        .title(" Status-Pipeline (Reihenfolge des Workflows) ")
+        .title(messages.settings_pipeline_title())
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(list_border_color));
+        .border_style(Style::default().fg(list_border));
 
     let list = List::new(items).block(list_block);
     frame.render_widget(list, body_chunks[0]);
 
     // Instructions Box
     let help_block = Block::default()
-        .title(" Aktionen & Anleitung ")
+        .title(messages.settings_help_title())
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(Color::White));
 
     let help_text = vec![
         Line::from(Span::styled(
-            "Status verwalten:",
+            "Status Pipeline:",
             Style::default()
                 .fg(Color::Cyan)
                 .add_modifier(Modifier::BOLD),
@@ -326,7 +402,7 @@ pub fn render(state: &SettingsState, frame: &mut Frame) {
                     .fg(Color::Yellow)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("Neuen Status anlegen"),
+            Span::raw("Add new status"),
         ]),
         Line::from(vec![
             Span::styled(
@@ -335,7 +411,7 @@ pub fn render(state: &SettingsState, frame: &mut Frame) {
                     .fg(Color::Yellow)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("Ausgewählten Status umbenennen"),
+            Span::raw("Rename selected status"),
         ]),
         Line::from(vec![
             Span::styled(
@@ -344,11 +420,11 @@ pub fn render(state: &SettingsState, frame: &mut Frame) {
                     .fg(Color::Yellow)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("Ausgewählten Status entfernen"),
+            Span::raw("Remove selected status"),
         ]),
         Line::from(""),
         Line::from(Span::styled(
-            "Reihenfolge & Abschluss:",
+            "Sequence & Completion:",
             Style::default()
                 .fg(Color::Cyan)
                 .add_modifier(Modifier::BOLD),
@@ -360,7 +436,7 @@ pub fn render(state: &SettingsState, frame: &mut Frame) {
                     .fg(Color::Yellow)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("In Pipeline nach oben verschieben"),
+            Span::raw("Move status up"),
         ]),
         Line::from(vec![
             Span::styled(
@@ -369,7 +445,7 @@ pub fn render(state: &SettingsState, frame: &mut Frame) {
                     .fg(Color::Yellow)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("In Pipeline nach unten verschieben"),
+            Span::raw("Move status down"),
         ]),
         Line::from(vec![
             Span::styled(
@@ -378,18 +454,18 @@ pub fn render(state: &SettingsState, frame: &mut Frame) {
                     .fg(Color::Yellow)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("Als Abschluss-Status [✓] festlegen"),
+            Span::raw("Mark as completed status [✓]"),
         ]),
     ];
 
     let help_p = Paragraph::new(help_text).block(help_block);
     frame.render_widget(help_p, body_chunks[1]);
 
-    // 4. Buttons Row
+    // 5. Buttons Row
     let btn_chunks = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
-        .split(chunks[3]);
+        .split(chunks[4]);
 
     let save_style = if state.focus == SettingsFocus::SaveButton {
         Style::default()
@@ -400,7 +476,7 @@ pub fn render(state: &SettingsState, frame: &mut Frame) {
         Style::default().fg(Color::Green)
     };
 
-    let save_btn = Paragraph::new(Line::from(" [ Speichern & Übernehmen ] "))
+    let save_btn = Paragraph::new(Line::from(messages.settings_btn_save()))
         .alignment(Alignment::Center)
         .block(
             Block::default()
@@ -419,7 +495,7 @@ pub fn render(state: &SettingsState, frame: &mut Frame) {
         Style::default().fg(Color::White)
     };
 
-    let back_btn = Paragraph::new(Line::from(" [ Zurück / Abbrechen ] "))
+    let back_btn = Paragraph::new(Line::from(messages.settings_btn_back()))
         .alignment(Alignment::Center)
         .block(
             Block::default()
@@ -429,9 +505,9 @@ pub fn render(state: &SettingsState, frame: &mut Frame) {
         );
     frame.render_widget(back_btn, btn_chunks[1]);
 
-    // 5. Dedicated Footer / Shortcuts
+    // 6. Dedicated Footer
     let footer_block = Block::default()
-        .title(" ⌨️ Befehle & Shortcuts ")
+        .title(" ⌨️ Shortcuts ")
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(Color::DarkGray));
@@ -454,43 +530,43 @@ pub fn render(state: &SettingsState, frame: &mut Frame) {
                     .fg(Color::Cyan)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("Fokus wechseln  "),
+            Span::raw("Focus  "),
             Span::styled(
                 "[Space] ",
                 Style::default()
                     .fg(Color::Cyan)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("Umschalten / Auswählen  "),
+            Span::raw("Toggle  "),
             Span::styled(
                 "[Enter] ",
                 Style::default()
                     .fg(Color::Cyan)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("Speichern  "),
+            Span::raw("Save  "),
             Span::styled(
                 "[Esc/q/c] ",
                 Style::default()
                     .fg(Color::Cyan)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw("Zurück zur Aufgabenliste"),
+            Span::raw("Return to Tasks"),
         ])
     };
 
     let footer_p = Paragraph::new(footer_line)
         .alignment(Alignment::Center)
         .block(footer_block);
-    frame.render_widget(footer_p, chunks[4]);
+    frame.render_widget(footer_p, chunks[5]);
 
-    // 6. Floating Sub-Dialog (if active)
+    // 7. Floating Sub-Dialog (if active)
     if let Some(dialog) = &state.editing_dialog {
-        render_sub_dialog(dialog, frame);
+        render_sub_dialog(dialog, messages, frame);
     }
 }
 
-fn render_sub_dialog(dialog: &StatusDialogState, frame: &mut Frame) {
+fn render_sub_dialog(dialog: &StatusDialogState, messages: &Messages, frame: &mut Frame) {
     let area = frame.area();
     let width = 50.min(area.width.saturating_sub(4));
     let height = 9.min(area.height.saturating_sub(2));
@@ -502,9 +578,9 @@ fn render_sub_dialog(dialog: &StatusDialogState, frame: &mut Frame) {
     frame.render_widget(Clear, popup_area);
 
     let title = if dialog.is_new {
-        " Neuer Status "
+        messages.settings_dialog_add_title()
     } else {
-        " Status umbenennen "
+        messages.settings_dialog_edit_title()
     };
 
     let block = Block::default()
@@ -518,10 +594,7 @@ fn render_sub_dialog(dialog: &StatusDialogState, frame: &mut Frame) {
     let inner = Layout::default()
         .direction(Direction::Vertical)
         .margin(1)
-        .constraints([
-            Constraint::Length(3), // Input
-            Constraint::Length(1), // Hint or Error
-        ])
+        .constraints([Constraint::Length(3), Constraint::Length(1)])
         .split(popup_area);
 
     let input_block = Block::default()
@@ -543,9 +616,9 @@ fn render_sub_dialog(dialog: &StatusDialogState, frame: &mut Frame) {
     } else {
         let hint_p = Paragraph::new(Line::from(vec![
             Span::styled("[Enter]", Style::default().fg(Color::Cyan)),
-            Span::styled(" Bestätigen  ", Style::default().fg(Color::DarkGray)),
+            Span::styled(" Confirm  ", Style::default().fg(Color::DarkGray)),
             Span::styled("[Esc]", Style::default().fg(Color::Cyan)),
-            Span::styled(" Abbrechen", Style::default().fg(Color::DarkGray)),
+            Span::styled(" Cancel", Style::default().fg(Color::DarkGray)),
         ]))
         .alignment(Alignment::Center);
         frame.render_widget(hint_p, inner[1]);

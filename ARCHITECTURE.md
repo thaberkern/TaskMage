@@ -119,3 +119,13 @@ The codebase follows a modular clean-architecture design:
     - `Enter`: Submit form or confirm action.
     - `Esc` / `q`: Close modal / settings or quit application.
 - **Status**: Accepted.
+
+### ADR-006: Internationalization (i18n) & System Language Detection
+- **Decision**: Provide native German and English localization based on system locale with in-app settings override.
+- **Context**: TaskMage is used in multilingual developer environments. The UI must adapt to the user's operating system locale automatically while allowing manual configuration.
+- **Architecture**:
+  - `src/i18n/mod.rs` contains strongly-typed `Messages` catalog and language resolution.
+  - OS locale detection via `sys-locale` with fallback to `LANG`/`LC_ALL` environment variables.
+  - Configurable in `.taskmage.toml`: `language = "auto"` (default), `"de"`, or `"en"`.
+  - Onboarding and file initialization dynamically create German or English starter templates and default status pipelines according to the resolved language.
+- **Status**: Accepted.

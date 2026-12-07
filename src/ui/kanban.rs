@@ -1,4 +1,5 @@
 use crate::domain::{Document, Priority, Task};
+use crate::i18n::Messages;
 use ratatui::{
     Frame,
     layout::{Alignment, Constraint, Direction, Layout, Rect},
@@ -16,6 +17,7 @@ pub struct KanbanContext<'a> {
     pub selected_row: usize,
     pub tasks_file: Option<&'a Path>,
     pub status_message: Option<&'a str>,
+    pub messages: &'a Messages,
 }
 
 pub fn render_kanban_board(ctx: KanbanContext<'_>, frame: &mut Frame) {
@@ -31,11 +33,11 @@ pub fn render_kanban_board(ctx: KanbanContext<'_>, frame: &mut Frame) {
         .split(area);
 
     // 1. Header with Tab Bar
-    render_header(ctx.tasks_file, frame, chunks[0]);
+    render_header(ctx.tasks_file, ctx.messages, frame, chunks[0]);
 
     // 2. Kanban Columns
     if ctx.statuses.is_empty() {
-        let empty_p = Paragraph::new("Keine Status-Pipeline konfiguriert.")
+        let empty_p = Paragraph::new(ctx.messages.kanban_empty())
             .alignment(Alignment::Center)
             .block(
                 Block::default()
@@ -57,7 +59,7 @@ pub fn render_kanban_board(ctx: KanbanContext<'_>, frame: &mut Frame) {
 
     // 3. Dedicated Footer
     let footer_block = Block::default()
-        .title(" ⌨️ Befehle & Shortcuts ")
+        .title(" ⌨️ Shortcuts ")
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(Color::DarkGray));
@@ -73,71 +75,10 @@ pub fn render_kanban_board(ctx: KanbanContext<'_>, frame: &mut Frame) {
             ),
         ])
     } else {
-        Line::from(vec![
-            Span::styled(
-                "[1] ",
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("Liste  "),
-            Span::styled(
-                "[2] ",
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("Kanban  "),
-            Span::styled(
-                "[←/→/h/l] ",
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("Spalte  "),
-            Span::styled(
-                "[↑/↓/k/j] ",
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("Karte  "),
-            Span::styled(
-                "[H/L] ",
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("Verschieben  "),
-            Span::styled(
-                "[a] ",
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("Neu  "),
-            Span::styled(
-                "[e] ",
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("Edit  "),
-            Span::styled(
-                "[d] ",
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("Del  "),
-            Span::styled(
-                "[c] ",
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("Settings"),
-        ])
+        Line::from(vec![Span::styled(
+            ctx.messages.footer_shortcuts_kanban(),
+            Style::default().fg(Color::Gray),
+        )])
     };
 
     let footer = Paragraph::new(footer_line)
@@ -146,10 +87,10 @@ pub fn render_kanban_board(ctx: KanbanContext<'_>, frame: &mut Frame) {
     frame.render_widget(footer, chunks[2]);
 }
 
-fn render_header(tasks_file: Option<&Path>, frame: &mut Frame, area: Rect) {
+fn render_header(tasks_file: Option<&Path>, messages: &Messages, frame: &mut Frame, area: Rect) {
     let file_display = tasks_file
         .map(|p| p.display().to_string())
-        .unwrap_or_else(|| "Keine Datei".to_string());
+        .unwrap_or_else(|| messages.header_no_file().to_string());
 
     let header_line = Line::from(vec![
         Span::styled(
@@ -159,12 +100,12 @@ fn render_header(tasks_file: Option<&Path>, frame: &mut Frame, area: Rect) {
                 .add_modifier(Modifier::BOLD),
         ),
         Span::styled(" • ", Style::default().fg(Color::DarkGray)),
-        // Tab 1: Liste (inactive)
-        Span::styled("[ 1: Liste ]", Style::default().fg(Color::Gray)),
+        // Tab 1: List (inactive)
+        Span::styled(messages.tab_list(), Style::default().fg(Color::Gray)),
         Span::raw(" "),
         // Tab 2: Kanban (active)
         Span::styled(
-            "[ 2: Kanban ]",
+            messages.tab_kanban(),
             Style::default()
                 .fg(Color::Black)
                 .bg(Color::Yellow)
@@ -213,9 +154,13 @@ fn render_columns(
             .filter(|t| {
                 if t.status.as_str().eq_ignore_ascii_case(status_name) {
                     true
-                } else if status_name.eq_ignore_ascii_case("erledigt") {
+                } else if status_name.eq_ignore_ascii_case("erledigt")
+                    || status_name.eq_ignore_ascii_case("done")
+                {
                     t.status.is_done()
-                } else if status_name.eq_ignore_ascii_case("offen") {
+                } else if status_name.eq_ignore_ascii_case("offen")
+                    || status_name.eq_ignore_ascii_case("to do")
+                {
                     !t.status.is_done()
                         && !statuses
                             .iter()

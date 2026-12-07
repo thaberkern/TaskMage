@@ -1,4 +1,5 @@
 use crate::domain::{Priority, Task, TaskStatus};
+use crate::i18n::Messages;
 use ratatui::{
     Frame,
     layout::{Alignment, Constraint, Direction, Layout, Rect},
@@ -64,7 +65,7 @@ pub struct TaskFormState {
 impl TaskFormState {
     pub fn for_new_task(statuses: Vec<String>) -> Self {
         let initial_status = statuses
-            .get(1) // Usually "Offen"
+            .get(1)
             .or_else(|| statuses.first())
             .cloned()
             .unwrap_or_else(|| "Offen".to_string());
@@ -185,7 +186,7 @@ impl TaskFormState {
     }
 }
 
-pub fn render(state: &TaskFormState, frame: &mut Frame) {
+pub fn render(state: &TaskFormState, messages: &Messages, frame: &mut Frame) {
     let area = frame.area();
 
     let popup_width = 76.min(area.width.saturating_sub(4));
@@ -198,9 +199,9 @@ pub fn render(state: &TaskFormState, frame: &mut Frame) {
     frame.render_widget(Clear, popup_area);
 
     let modal_title = if state.task_id.is_some() {
-        " ✏️ Aufgabe bearbeiten "
+        messages.modal_edit_title()
     } else {
-        " ➕ Neue Aufgabe erstellen "
+        messages.modal_add_title()
     };
 
     let main_block = Block::default()
@@ -233,7 +234,7 @@ pub fn render(state: &TaskFormState, frame: &mut Frame) {
 
     // 1. Title
     render_input_field(
-        "Titel (erforderlich)",
+        messages.field_title(),
         &state.title,
         state.focus == TaskFormFocus::Title,
         inner_chunks[0],
@@ -242,7 +243,7 @@ pub fn render(state: &TaskFormState, frame: &mut Frame) {
 
     // 2. Tags
     render_input_field(
-        "Tags (z.B. #backend #bug)",
+        messages.field_tags(),
         &state.tags_input,
         state.focus == TaskFormFocus::Tags,
         inner_chunks[1],
@@ -251,6 +252,7 @@ pub fn render(state: &TaskFormState, frame: &mut Frame) {
 
     // 3. Status Pills
     render_status_pills(
+        messages.field_status(),
         &state.selected_status,
         &state.available_statuses,
         state.focus == TaskFormFocus::Status,
@@ -260,6 +262,7 @@ pub fn render(state: &TaskFormState, frame: &mut Frame) {
 
     // 4. Priority Pills
     render_priority_pills(
+        messages.field_priority(),
         state.priority,
         state.focus == TaskFormFocus::Priority,
         inner_chunks[3],
@@ -268,7 +271,7 @@ pub fn render(state: &TaskFormState, frame: &mut Frame) {
 
     // 5. Section
     render_input_field(
-        "Abschnitt / Sektion (optional)",
+        messages.field_section(),
         &state.section,
         state.focus == TaskFormFocus::Section,
         inner_chunks[4],
@@ -277,7 +280,7 @@ pub fn render(state: &TaskFormState, frame: &mut Frame) {
 
     // 6. Notes
     render_input_field(
-        "Notizen / Beschreibung",
+        messages.field_notes(),
         &state.notes,
         state.focus == TaskFormFocus::Notes,
         inner_chunks[5],
@@ -294,14 +297,11 @@ pub fn render(state: &TaskFormState, frame: &mut Frame) {
     } else {
         let hint_p = Paragraph::new(Line::from(vec![
             Span::styled("[Tab]", Style::default().fg(Color::Cyan)),
-            Span::styled(" Wechseln  ", Style::default().fg(Color::DarkGray)),
+            Span::styled(" Switch  ", Style::default().fg(Color::DarkGray)),
             Span::styled("[←/→/Space]", Style::default().fg(Color::Cyan)),
-            Span::styled(
-                " Status/Priorität wählen  ",
-                Style::default().fg(Color::DarkGray),
-            ),
+            Span::styled(" Select  ", Style::default().fg(Color::DarkGray)),
             Span::styled("[Enter]", Style::default().fg(Color::Cyan)),
-            Span::styled(" Speichern", Style::default().fg(Color::DarkGray)),
+            Span::styled(" Save", Style::default().fg(Color::DarkGray)),
         ]))
         .alignment(Alignment::Center);
         frame.render_widget(hint_p, inner_chunks[6]);
@@ -322,7 +322,7 @@ pub fn render(state: &TaskFormState, frame: &mut Frame) {
         Style::default().fg(Color::Green)
     };
 
-    let save_btn = Paragraph::new(Line::from(" [ Speichern ] "))
+    let save_btn = Paragraph::new(Line::from(messages.btn_save()))
         .alignment(Alignment::Center)
         .block(
             Block::default()
@@ -341,7 +341,7 @@ pub fn render(state: &TaskFormState, frame: &mut Frame) {
         Style::default().fg(Color::Red)
     };
 
-    let cancel_btn = Paragraph::new(Line::from(" [ Abbrechen ] "))
+    let cancel_btn = Paragraph::new(Line::from(messages.btn_cancel()))
         .alignment(Alignment::Center)
         .block(
             Block::default()
@@ -371,6 +371,7 @@ fn render_input_field(title: &str, value: &str, is_focused: bool, area: Rect, fr
 }
 
 fn render_status_pills(
+    title: &str,
     current_status: &str,
     available: &[String],
     is_focused: bool,
@@ -383,7 +384,7 @@ fn render_status_pills(
         Color::DarkGray
     };
     let block = Block::default()
-        .title(" Status (Auswahl mit [←/→/Space]) ")
+        .title(format!(" {title} "))
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(border_color));
@@ -415,14 +416,20 @@ fn render_status_pills(
     frame.render_widget(p, area);
 }
 
-fn render_priority_pills(current_pri: Priority, is_focused: bool, area: Rect, frame: &mut Frame) {
+fn render_priority_pills(
+    title: &str,
+    current_pri: Priority,
+    is_focused: bool,
+    area: Rect,
+    frame: &mut Frame,
+) {
     let border_color = if is_focused {
         Color::Yellow
     } else {
         Color::DarkGray
     };
     let block = Block::default()
-        .title(" Priorität (Auswahl mit [←/→/Space]) ")
+        .title(format!(" {title} "))
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(border_color));
