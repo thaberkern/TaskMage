@@ -1,3 +1,23 @@
+# Build & dependency artifacts
 /target
+
+# Local TaskMage state & user tasks
 .taskmage.toml
+*.taskmage.toml
 TASKS.md
+TASK.md
+tasks.md
+task.md
+
+# OpenCode & AI agent configuration (contains internal URLs and local settings)
+opencode.json
+opencode.jsonc
+.opencode/
+
+# Operating System & Editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*~
