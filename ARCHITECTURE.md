@@ -83,7 +83,7 @@ The codebase follows a modular clean-architecture design:
 
 ### ADR-005: Interactive UI Components, Tabs & Navigation
 - **Decision**: Provide modern, visually appealing TUI elements:
-  - **Version in Title**: Header bars consistently display the application version (e.g. `🔮 TaskMage v0.8.0`).
+  - **Version in Title**: Header bars consistently display the application version (e.g. `🔮 TaskMage v0.9.0`).
   - **Tab Navigation**: Header contains tabs `[ 1: Liste ]` and `[ 2: Kanban ]` directly switchable via keys `1` and `2`.
   - **Main View Layout (Tab 1: List)**:
     - Configurable layout orientation: **Horizontal (side-by-side, 60/40)** or **Vertical (stacked)**.
