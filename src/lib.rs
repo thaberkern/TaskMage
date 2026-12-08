@@ -3,6 +3,8 @@ pub mod cli;
 pub mod config;
 pub mod domain;
 pub mod i18n;
+pub mod mcp;
+pub mod service;
 pub mod storage;
 pub mod ui;
 
@@ -14,5 +16,7 @@ pub use config::{
 };
 pub use domain::{Document, DocumentItem, Priority, Task, TaskStatus};
 pub use i18n::{Language, LanguageChoice, Messages, detect_system_language};
+pub use mcp::run_mcp_server;
+pub use service::TaskService;
 pub use storage::{parse, serialize};
 pub use ui::{init_terminal, restore_terminal};

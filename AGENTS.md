@@ -32,3 +32,26 @@ Run verification steps in this order:
 
 - **Interactive TUI in Sandbox**: TUI applications run directly in the terminal via crossterm raw mode. Tests should target non-interactive unit/logic functions; mock or headless backends can be used for UI verification if needed.
 - **Proxy & Git**: Outbound traffic routes through `gateway.docker.internal:3128`. GitHub remote `origin` uses SSH (`git@github.com:thaberkern/TaskMage.git`) via `~/.ssh/id_rsa`.
+
+## Agent Integration (OpenCode & Claude Code)
+
+AI coding agents can interact with TaskMage in the local project workspace in two primary ways:
+
+1. **MCP (Model Context Protocol)**:
+   - Configured in `opencode.json` or Claude Code (`claude mcp add taskmage -- taskmage mcp`).
+   - Dedicated tools:
+     - `taskmage_list_tasks(status?, priority?, tag?, all?)`: Lists current tasks as structured JSON.
+     - `taskmage_get_task(id)`: Retrieves a specific task with all metadata and notes.
+     - `taskmage_add_task(title, status?, priority?, tags?, due_date?, section?, notes?)`: Creates a task and persists to Markdown.
+     - `taskmage_update_task(id, ...)`: Updates attributes of a task.
+     - `taskmage_complete_task(id)`: Marks task as completed.
+     - `taskmage_delete_task(id)`: Removes task from the document.
+   - Resource `taskmage://tasks`: Provides full Markdown content of the current task file.
+
+2. **Headless CLI**:
+   - Run directly via shell tools:
+     - `cargo run --quiet -- list --json` (or `taskmage list --json`)
+     - `cargo run --quiet -- add "New task" --priority high --json`
+     - `cargo run --quiet -- done <id> --json`
+     - `cargo run --quiet -- update <id> --status "In Umsetzung" --json`
+

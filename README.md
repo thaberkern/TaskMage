@@ -337,6 +337,76 @@ You can customize this configuration directly or interactively through the in-ap
 
 ---
 
+## Headless CLI & AI Agent Integration (OpenCode & Claude Code)
+
+TaskMage is built to work seamlessly with modern AI coding assistants (such as **OpenCode** and **Claude Code**) as well as shell scripts and CI pipelines.
+
+### 1. Headless CLI Subcommands
+
+Invoke TaskMage without subcommands to launch the interactive TUI, or pass subcommands for direct headless operations. Add `--json` to any command for machine-readable output:
+
+```bash
+# List tasks (optionally filter by status, priority, or tags)
+taskmage list
+taskmage list --status "In Umsetzung" --priority high
+taskmage list --all --json
+
+# Get detailed info for a single task
+taskmage get t-welcome
+taskmage get t-welcome --json
+
+# Add a new task
+taskmage add "Implement user authentication" --status "Offen" --priority high --tags auth,backend --due 2026-12-31
+
+# Update an existing task
+taskmage update t-12345678 --status "In Umsetzung" --priority medium
+
+# Mark a task as completed or toggle status
+taskmage done t-12345678
+taskmage toggle t-12345678
+
+# Delete a task
+taskmage delete t-12345678
+```
+
+### 2. Model Context Protocol (MCP) Integration
+
+TaskMage features a built-in stdio-based **MCP server** (`taskmage mcp`) following the official JSON-RPC 2.0 protocol.
+
+#### OpenCode Configuration (`opencode.json`)
+Add the TaskMage MCP server to your `opencode.json`:
+```json
+{
+  "mcp": {
+    "servers": {
+      "taskmage": {
+        "command": ["taskmage", "mcp"],
+        "type": "local"
+      }
+    }
+  }
+}
+```
+
+*(During local development in the TaskMage workspace, you can also use `["cargo", "run", "--quiet", "--", "mcp"]`)*
+
+#### Claude Code Configuration
+Register TaskMage directly via Claude Code CLI:
+```bash
+claude mcp add taskmage -- taskmage mcp
+```
+
+#### Available MCP Tools
+- `taskmage_list_tasks(status?, priority?, tag?, all?)`: Lists tasks as structured JSON objects.
+- `taskmage_get_task(id)`: Retrieves a specific task with all metadata and notes.
+- `taskmage_add_task(title, status?, priority?, tags?, due_date?, section?, notes?)`: Creates a new task and writes it directly to `TASKS.md`.
+- `taskmage_update_task(id, ...)`: Updates attributes of an existing task.
+- `taskmage_complete_task(id)`: Marks a task as completed and sets the status to your configured completion status.
+- `taskmage_delete_task(id)`: Removes a task from the document.
+- **Resource**: `taskmage://tasks` provides the complete raw Markdown document to the model.
+
+---
+
 ## License
 
 This project is licensed under the [MIT License](LICENSE-MIT).
