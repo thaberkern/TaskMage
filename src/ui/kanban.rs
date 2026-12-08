@@ -181,12 +181,18 @@ fn render_columns(ctx: &KanbanContext<'_>, area: Rect, frame: &mut Frame) {
             .border_type(BorderType::Rounded)
             .border_style(Style::default().fg(border_color));
 
+        let effective_row = if col_tasks.is_empty() {
+            0
+        } else {
+            ctx.selected_row.min(col_tasks.len() - 1)
+        };
+
         // Render Cards inside column
         let items: Vec<ListItem> = col_tasks
             .iter()
             .enumerate()
             .map(|(row_idx, task)| {
-                let is_card_focused = is_col_focused && row_idx == ctx.selected_row;
+                let is_card_focused = is_col_focused && row_idx == effective_row;
 
                 let card_title_style = if is_card_focused {
                     match ctx.theme.mode {

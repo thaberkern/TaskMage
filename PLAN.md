@@ -171,3 +171,57 @@
 - [x] Update `README.md` and `ARCHITECTURE.md`
 - [x] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
 - [x] Prompt user for Git commit approval for Phase 10
+
+### Phase 11: Reliable Task Selection & Unique ID Guarantee
+- [x] Guarantee non-empty, unique IDs for all tasks in `Document` (`Document::ensure_unique_ids`, `Task::new`, `Document::add_task`)
+- [x] Prevent empty ID matching in `Document::find_task`, `find_task_mut`, `toggle_task`, `update_task`, and `remove_task`
+- [x] Synchronize selection cursor across List and Kanban views:
+  - Cursor follows toggled task to its new position after Space toggle
+  - Cursor follows status cycling (`s`)
+  - Cursor follows edited or newly created tasks from modal
+  - Cursor follows shifted Kanban cards (`H` / `L`)
+  - Cursor stays synchronized when switching between List and Kanban views
+- [x] Clamp selection indices safely in both List and Kanban views
+- [x] Add integration tests in `tests/app_test.rs` validating exact targeted mutations
+- [x] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
+- [x] Prompt user for Git commit approval for Phase 11
+
+### Phase 12: "Hide Completed Tasks" Setting & Enhanced Task Deletion
+- [ ] Add `hide_completed: bool` setting to `Config` (`.taskmage.toml`, default: `false`)
+- [ ] Implement "Hide Completed Tasks" toggle in Settings UI (`src/ui/settings.rs`):
+  - Interactive setting toggle with status badge
+  - Persistent storage in `.taskmage.toml`
+- [ ] Support quick toggle shortcut in Task List view (`x` or `h`) to quickly hide/show completed tasks
+- [ ] Filter task views based on `hide_completed`:
+  - In Task List: hide tasks where `completed == true` when setting is active
+  - In Kanban Board: hide completed cards or allow collapsing the completed column
+- [ ] Enhanced task deletion features:
+  - Support `Delete` key alongside `d` across views
+  - Bulk deletion / purge action for all completed tasks with confirmation modal
+- [ ] Add localized messages for new settings and deletion actions in `src/i18n/mod.rs` (DE / EN)
+- [ ] Add unit and integration tests in `tests/config_test.rs` and `tests/app_test.rs`
+- [ ] Update `README.md` and `ARCHITECTURE.md`
+- [ ] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
+- [ ] Prompt user for Git commit approval for Phase 12
+
+### Phase 13: Curated Terminal Themes for Dark & Light Mode
+- [ ] Extend domain theme system in `src/ui/theme.rs`:
+  - Define theme identifiers and color palettes for 10 curated themes (5 Dark, 5 Light):
+    - Dark: `Dracula` (default), `CatppuccinMocha`, `NordDark`, `TokyoNight`, `GruvboxDark`
+    - Light: `SolarizedLight` (default), `CatppuccinLatte`, `NordLight`, `TokyoNightDay`, `GruvboxLight`
+  - Implement full color palettes for each theme (primary, accent, text, text_muted, borders, status, priority, tags)
+  - Ensure backwards-compatible serde deserialization (legacy `"dark"` -> Dracula, `"light"` -> Solarized Light)
+- [ ] Update `Config` in `src/config/mod.rs`:
+  - Support configuring active theme choice for dark and light modes
+  - Persist chosen theme configuration in `.taskmage.toml`
+- [ ] Extend Settings UI in `src/ui/settings.rs`:
+  - Interactive theme selector pills for the active mode
+  - Instant live preview when switching themes in settings
+  - Navigation between available themes via arrows or number keys
+- [ ] Add localized theme names and descriptions in `src/i18n/mod.rs` (DE / EN)
+- [ ] Add unit and integration tests in `tests/config_test.rs` and `tests/app_test.rs`
+- [ ] Update `README.md` and `ARCHITECTURE.md` with theme showcase
+- [ ] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
+- [ ] Prompt user for Git commit approval for Phase 13
+
+

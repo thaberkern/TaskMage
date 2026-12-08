@@ -391,3 +391,90 @@ fn test_app_kanban_board_tab_navigation_and_card_shift() {
     assert_eq!(app.active_tab, MainTab::List);
     assert_eq!(app.document.tasks().len(), 3);
 }
+
+#[test]
+fn test_actions_modify_exact_selected_task_even_without_ids() {
+    let dir = tempdir().unwrap();
+    let dir_path = dir.path().to_path_buf();
+
+    // File with tasks having NO IDs at all
+    let file_path = dir_path.join("tasks.md");
+    fs::write(&file_path, "- [ ] Alpha\n- [ ] Beta\n- [ ] Gamma\n").unwrap();
+
+    let mut app = App::new(Some("tasks.md"), dir_path).unwrap();
+    assert_eq!(app.document.tasks().len(), 3);
+
+    // Verify all tasks were assigned unique non-empty IDs
+    let t0_id = app.document.sorted_tasks()[0].id.clone();
+    let t1_id = app.document.sorted_tasks()[1].id.clone();
+    let t2_id = app.document.sorted_tasks()[2].id.clone();
+    assert!(!t0_id.is_empty());
+    assert!(!t1_id.is_empty());
+    assert!(!t2_id.is_empty());
+    assert_ne!(t0_id, t1_id);
+    assert_ne!(t1_id, t2_id);
+
+    // Select second item ("Beta")
+    app.handle_key(key(KeyCode::Down)).unwrap();
+    assert_eq!(app.selected_task_index, 1);
+    assert_eq!(
+        app.document.sorted_tasks()[app.selected_task_index].title,
+        "Beta"
+    );
+
+    // Press Space to toggle "Beta"
+    app.handle_key(key(KeyCode::Char(' '))).unwrap();
+
+    // Verify ONLY Beta was completed, Alpha and Gamma remain open
+    assert!(!app.document.find_task(&t0_id).unwrap().completed);
+    assert!(app.document.find_task(&t1_id).unwrap().completed);
+    assert!(!app.document.find_task(&t2_id).unwrap().completed);
+
+    // Verify selection cursor followed "Beta" to its new sorted position (completed tasks sort to the bottom)
+    assert_eq!(
+        app.document.sorted_tasks()[app.selected_task_index].id,
+        t1_id
+    );
+    assert_eq!(
+        app.document.sorted_tasks()[app.selected_task_index].title,
+        "Beta"
+    );
+
+    // Press Space again -> should untoggle "Beta"
+    app.handle_key(key(KeyCode::Char(' '))).unwrap();
+    assert!(!app.document.find_task(&t1_id).unwrap().completed);
+    assert_eq!(
+        app.document.sorted_tasks()[app.selected_task_index].id,
+        t1_id
+    );
+
+    // Navigate to Gamma and cycle status with 's'
+    let gamma_pos = app
+        .document
+        .sorted_tasks()
+        .iter()
+        .position(|t| t.title == "Gamma")
+        .unwrap();
+    app.selected_task_index = gamma_pos;
+
+    let initial_status = app.document.find_task(&t2_id).unwrap().status.clone();
+    app.handle_key(key(KeyCode::Char('s'))).unwrap();
+
+    // Verify ONLY Gamma changed status
+    assert_ne!(
+        app.document.find_task(&t2_id).unwrap().status,
+        initial_status
+    );
+    assert_eq!(
+        app.document.find_task(&t0_id).unwrap().status,
+        initial_status
+    );
+    assert_eq!(
+        app.document.find_task(&t1_id).unwrap().status,
+        initial_status
+    );
+    assert_eq!(
+        app.document.sorted_tasks()[app.selected_task_index].id,
+        t2_id
+    );
+}

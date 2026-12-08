@@ -126,7 +126,7 @@ pub struct Task {
 impl Task {
     pub fn new(title: impl Into<String>) -> Self {
         Self {
-            id: String::new(),
+            id: format!("t-{}", &uuid::Uuid::new_v4().to_string()[..8]),
             title: title.into(),
             completed: false,
             status: TaskStatus::default(),

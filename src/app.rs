@@ -56,7 +56,12 @@ impl App {
             PathResolution::Resolved(path) => {
                 let _ = init_tasks_file(&path)?;
                 let content = fs::read_to_string(&path)?;
-                let document = parse(&content);
+                let mut document = parse(&content);
+                let ids_assigned = document.ensure_unique_ids();
+                if ids_assigned {
+                    let serialized = serialize(&document);
+                    let _ = fs::write(&path, serialized);
+                }
                 Ok(Self {
                     view: AppView::TaskList,
                     active_tab: MainTab::List,
@@ -187,7 +192,13 @@ impl App {
         self.config = config;
 
         let content = fs::read_to_string(&target_path)?;
-        self.document = parse(&content);
+        let mut document = parse(&content);
+        let ids_assigned = document.ensure_unique_ids();
+        if ids_assigned {
+            let serialized = serialize(&document);
+            let _ = fs::write(&target_path, serialized);
+        }
+        self.document = document;
         self.tasks_file = Some(target_path);
         self.selected_task_index = 0;
         self.status_message = Some(self.messages().msg_initialized().to_string());
@@ -197,7 +208,12 @@ impl App {
     }
 
     fn handle_task_list_key(&mut self, key: KeyEvent) -> io::Result<()> {
-        let task_count = self.document.tasks().len();
+        let task_count = self.document.sorted_tasks().len();
+        if self.selected_task_index >= task_count && task_count > 0 {
+            self.selected_task_index = task_count - 1;
+        } else if task_count == 0 {
+            self.selected_task_index = 0;
+        }
 
         match key.code {
             KeyCode::Char('q') | KeyCode::Esc => {
@@ -237,6 +253,10 @@ impl App {
                     let task_id = task.id.clone();
                     self.document.toggle_task(&task_id);
                     self.save_document()?;
+                    let updated_tasks = self.document.sorted_tasks();
+                    if let Some(new_idx) = updated_tasks.iter().position(|t| t.id == task_id) {
+                        self.selected_task_index = new_idx;
+                    }
                     self.status_message = Some(self.messages().msg_task_toggled().to_string());
                 }
             }
@@ -248,6 +268,10 @@ impl App {
                         task_mut.cycle_status(&self.config.statuses);
                         let new_status = task_mut.status.to_string();
                         self.save_document()?;
+                        let updated_tasks = self.document.sorted_tasks();
+                        if let Some(new_idx) = updated_tasks.iter().position(|t| t.id == task_id) {
+                            self.selected_task_index = new_idx;
+                        }
                         self.status_message = Some(self.messages().msg_status_changed(&new_status));
                     }
                 }
@@ -257,7 +281,21 @@ impl App {
             }
             KeyCode::Char('2') => {
                 self.active_tab = MainTab::Kanban;
-                self.kanban_row_index = 0;
+                let tasks = self.document.sorted_tasks();
+                if let Some(task) = tasks.get(self.selected_task_index) {
+                    let col = self
+                        .config
+                        .statuses
+                        .iter()
+                        .position(|s| s.eq_ignore_ascii_case(task.status.as_str()))
+                        .unwrap_or(0);
+                    self.kanban_col_index = col;
+                    let col_tasks = self.get_kanban_tasks(col);
+                    self.kanban_row_index =
+                        col_tasks.iter().position(|t| t.id == task.id).unwrap_or(0);
+                } else {
+                    self.kanban_row_index = 0;
+                }
             }
             KeyCode::Char('c') | KeyCode::Char('o') => {
                 let settings = SettingsState::new(
@@ -394,20 +432,31 @@ impl App {
             _ => return Ok(()),
         };
 
+        let task_id = task.id.clone();
+
         if is_edit {
             self.document.update_task(task);
             self.status_message = Some(self.messages().msg_task_updated().to_string());
         } else {
             let section = task.section.clone();
             self.document.add_task(task, section.as_deref());
-            let tasks_len = self.document.tasks().len();
-            if tasks_len > 0 {
-                self.selected_task_index = tasks_len - 1;
-            }
             self.status_message = Some(self.messages().msg_task_created().to_string());
         }
 
         self.save_document()?;
+
+        // Track the created or edited task in List view
+        let sorted = self.document.sorted_tasks();
+        if let Some(pos) = sorted.iter().position(|t| t.id == task_id) {
+            self.selected_task_index = pos;
+        }
+
+        // Track in Kanban view
+        let kanban_tasks = self.get_kanban_tasks(self.kanban_col_index);
+        if let Some(pos) = kanban_tasks.iter().position(|t| t.id == task_id) {
+            self.kanban_row_index = pos;
+        }
+
         self.view = AppView::TaskList;
 
         Ok(())
@@ -430,10 +479,20 @@ impl App {
                 ConfirmFocus::Confirm => {
                     let task_id = state.task_id.clone();
                     self.document.remove_task(&task_id);
-                    let task_count = self.document.tasks().len();
+                    let task_count = self.document.sorted_tasks().len();
                     if self.selected_task_index >= task_count && task_count > 0 {
                         self.selected_task_index = task_count - 1;
+                    } else if task_count == 0 {
+                        self.selected_task_index = 0;
                     }
+
+                    let kanban_count = self.get_kanban_tasks(self.kanban_col_index).len();
+                    if self.kanban_row_index >= kanban_count && kanban_count > 0 {
+                        self.kanban_row_index = kanban_count - 1;
+                    } else if kanban_count == 0 {
+                        self.kanban_row_index = 0;
+                    }
+
                     self.save_document()?;
                     self.status_message = Some(self.messages().msg_task_deleted().to_string());
                     self.view = AppView::TaskList;
@@ -678,6 +737,15 @@ impl App {
 
     fn handle_kanban_key(&mut self, key: KeyEvent) -> io::Result<()> {
         let col_count = self.config.statuses.len();
+        if self.kanban_col_index >= col_count && col_count > 0 {
+            self.kanban_col_index = col_count - 1;
+        }
+        let col_tasks_len = self.get_kanban_tasks(self.kanban_col_index).len();
+        if self.kanban_row_index >= col_tasks_len && col_tasks_len > 0 {
+            self.kanban_row_index = col_tasks_len - 1;
+        } else if col_tasks_len == 0 {
+            self.kanban_row_index = 0;
+        }
 
         match key.code {
             KeyCode::Char('q') | KeyCode::Esc => {
@@ -685,6 +753,13 @@ impl App {
             }
             KeyCode::Char('1') => {
                 self.active_tab = MainTab::List;
+                let tasks = self.get_kanban_tasks(self.kanban_col_index);
+                if let Some(task) = tasks.get(self.kanban_row_index) {
+                    let sorted = self.document.sorted_tasks();
+                    if let Some(pos) = sorted.iter().position(|t| t.id == task.id) {
+                        self.selected_task_index = pos;
+                    }
+                }
             }
             KeyCode::Char('2') => {
                 self.active_tab = MainTab::Kanban;
@@ -759,6 +834,10 @@ impl App {
                     let task_id = task.id.clone();
                     self.document.toggle_task(&task_id);
                     self.save_document()?;
+                    let updated_tasks = self.get_kanban_tasks(self.kanban_col_index);
+                    if let Some(pos) = updated_tasks.iter().position(|t| t.id == task_id) {
+                        self.kanban_row_index = pos;
+                    }
                     self.status_message = Some(self.messages().msg_task_toggled().to_string());
                 }
             }
@@ -798,8 +877,12 @@ impl App {
             self.save_document()?;
             self.status_message = Some(self.messages().msg_task_shifted(&new_status));
             self.kanban_col_index = new_col;
-            let dest_len = self.get_kanban_tasks(new_col).len();
-            self.kanban_row_index = dest_len.saturating_sub(1);
+            let dest_tasks = self.get_kanban_tasks(new_col);
+            if let Some(pos) = dest_tasks.iter().position(|t| t.id == target_id) {
+                self.kanban_row_index = pos;
+            } else {
+                self.kanban_row_index = dest_tasks.len().saturating_sub(1);
+            }
         }
 
         Ok(())
@@ -807,6 +890,7 @@ impl App {
 
     pub fn save_document(&mut self) -> io::Result<()> {
         if let Some(path) = &self.tasks_file {
+            self.document.ensure_unique_ids();
             let serialized = serialize(&self.document);
             fs::write(path, serialized)?;
         }

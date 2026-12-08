@@ -90,12 +90,17 @@ pub fn render_main_view(ctx: MainViewContext<'_>, frame: &mut Frame) {
         .split(chunks[1]);
 
     let tasks = ctx.document.sorted_tasks();
-    let selected_task = tasks.get(ctx.selected_index).copied();
+    let selected_index = if tasks.is_empty() {
+        0
+    } else {
+        ctx.selected_index.min(tasks.len() - 1)
+    };
+    let selected_task = tasks.get(selected_index).copied();
 
     // Render Pane 1 (Task List)
     render_list_pane(
         &tasks,
-        ctx.selected_index,
+        selected_index,
         ctx.messages,
         ctx.theme,
         body_chunks[0],
