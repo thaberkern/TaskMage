@@ -152,3 +152,15 @@ The codebase follows a modular clean-architecture design:
   - **Settings & Persistence**: Configured in `.taskmage.toml` (`dark_theme`, `light_theme`, `theme = "dark"|"light"`).
   - **Live Preview**: Settings view renders immediately using the currently selected theme.
 - **Status**: Accepted.
+
+### ADR-010: Headless CLI Subcommands & Model Context Protocol (MCP) Server
+- **Decision**: Expose programmatic access to TaskMage through scriptable CLI subcommands and a stdio-based MCP JSON-RPC 2.0 server.
+- **Context**: AI coding harnesses (OpenCode, Claude Code) and automation workflows require headless, machine-readable interfaces without launching ratatui terminal raw mode.
+- **Architecture**:
+  - `TaskService` (`src/service.rs`) encapsulates CRUD logic, automatic initialization of `TASKS.md` / `.taskmage.toml`, and Markdown serialization.
+  - `clap` subcommands (`list`, `get`, `add`, `update`, `done`, `toggle`, `delete`, `mcp`) with optional `--json` flag.
+  - Lightweight stdio JSON-RPC 2.0 MCP server (`src/mcp.rs`) implementing protocol version `2024-11-05`:
+    - MCP Tools: `taskmage_list_tasks`, `taskmage_get_task`, `taskmage_add_task`, `taskmage_update_task`, `taskmage_complete_task`, `taskmage_delete_task`.
+    - MCP Resource: `taskmage://tasks` providing full Markdown file content.
+- **Status**: Accepted.
+

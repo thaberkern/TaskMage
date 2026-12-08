@@ -1,8 +1,8 @@
 # TaskMage Implementation Plan
 
 ## Current Status
-- **Active Phase**: Phase 10 Completed (Three-tier Task Sorting & Due Date Fully Verified)
-- **Last Updated**: 2026-12-07
+- **Active Phase**: Phase 14 Completed (Headless CLI & Model Context Protocol MCP Integration Fully Verified)
+- **Last Updated**: 2026-12-08
 
 ---
 
@@ -223,5 +223,31 @@
 - [x] Update `README.md` and `ARCHITECTURE.md` with theme showcase
 - [x] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
 - [x] Prompt user for Git commit approval for Phase 13
+
+### Phase 14: Headless CLI & MCP Agent Integration (OpenCode & Claude Code)
+- [x] Add `serde_json = "1.0"` dependency in `Cargo.toml`
+- [x] Implement headless `TaskService` in `src/service.rs`:
+  - Auto-provisions config and `TASKS.md` in headless mode when onboarding is needed
+  - Atomic CRUD operations with Markdown persistence: `list_tasks`, `get_task`, `add_task`, `update_task`, `complete_task`, `toggle_task`, `delete_task`
+- [x] Implement Clap CLI Subcommands in `src/cli.rs`:
+  - `taskmage list [--status] [--priority] [--tag] [--all] [--json]`
+  - `taskmage get <id> [--json]`
+  - `taskmage add <title> [--status] [--priority] [--tags] [--due] [--section] [--notes] [--json]`
+  - `taskmage update <id> [--title] [--status] [--priority] [--tags] [--due] [--section] [--notes] [--completed] [--json]`
+  - `taskmage done <id> [--json]`
+  - `taskmage toggle <id> [--json]`
+  - `taskmage delete <id> [--json]`
+  - `taskmage mcp` (stdio server)
+- [x] Implement stdio-based MCP JSON-RPC 2.0 server in `src/mcp.rs`:
+  - `initialize`, `ping`, `notifications/initialized`
+  - `tools/list`: Exposes `taskmage_list_tasks`, `taskmage_get_task`, `taskmage_add_task`, `taskmage_update_task`, `taskmage_complete_task`, `taskmage_delete_task` with JSON schema
+  - `tools/call`: Executes actions via `TaskService` and returns structured JSON
+  - `resources/list` & `resources/read`: Exposes `taskmage://tasks` Markdown resource
+- [x] Configure `opencode.json` and document integration in `AGENTS.md`
+- [x] Write unit & integration tests (`tests/service_test.rs`, `tests/mcp_test.rs`, `tests/cli_test.rs`)
+- [x] Update `README.md` and `ARCHITECTURE.md` (ADR-010)
+- [x] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
+- [x] Prompt user for Git commit approval for Phase 14
+
 
 

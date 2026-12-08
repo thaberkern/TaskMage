@@ -10,6 +10,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cli = Cli::parse();
     let cwd = env::current_dir()?;
 
+    // If a subcommand was specified, execute headless CLI / MCP mode
+    if let Some(cmd) = cli.command {
+        return taskmage::cli::execute_command(cmd, cli.file.as_deref(), cwd);
+    }
+
+    // Otherwise launch interactive TUI
     let mut app = App::new(cli.file.as_deref(), cwd)?;
     let mut terminal = terminal::init()?;
 
