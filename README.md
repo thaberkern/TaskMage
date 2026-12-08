@@ -31,7 +31,7 @@
 ### Terminal User Interface Preview
 
 ```text
-┌─ 🔮 TaskMage v0.9.0 • [ 1: Liste ] [ 2: Kanban ] • TASKS.md ───────────────────────┐
+┌─ 🔮 TaskMage v0.9.1 • [ 1: Liste ] [ 2: Kanban ] • TASKS.md ───────────────────────┐
 │ Aufgaben (3)                            │ Details                               │
 │▶ [ ] Build feature @status("In Umse...  │ Title:     Build feature              │
 │      #backend !high <!-- id: t-1 -->    │ Status:    [ ] In Umsetzung           │
@@ -220,6 +220,7 @@ Ensure `~/.local/bin` is in your `PATH`.
 | `Space` | Toggle task completion (`[ ]` ↔ `[✓]`) |
 | `s` | Cycle task status to next workflow step |
 | `x` | **Quick toggle**: Hide/show completed tasks |
+| `r` / `F5` | **Reload tasks** from disk (manual reload) |
 | `d` / `Delete` | **Delete task** (opens confirmation modal) |
 | `D` (Shift+D) | **Purge completed tasks** (bulk deletion with confirmation) |
 | `c` / `o` | Open **Settings** (themes, status pipeline & layout) |
@@ -371,10 +372,22 @@ taskmage delete t-12345678
 
 ### 2. Model Context Protocol (MCP) Integration
 
-TaskMage features a built-in stdio-based **MCP server** (`taskmage mcp`) following the official JSON-RPC 2.0 protocol.
+TaskMage features a built-in stdio-based **MCP server** (`taskmage mcp`) following the official JSON-RPC 2.0 protocol (`2024-11-05`). It allows coding agents like **OpenCode** and **Claude Code** to seamlessly inspect, add, update, and manage tasks natively without shell escaping or regex fragility.
 
-#### OpenCode Configuration (`opencode.json`)
-Add the TaskMage MCP server to your `opencode.json`:
+#### Prerequisites: Global Installation
+To make `taskmage` accessible across any directory or repository for AI agents, ensure `taskmage` is installed in your `$PATH`:
+```bash
+# Via Homebrew (macOS)
+brew tap thaberkern/tap && brew install taskmage
+
+# Or via Cargo
+cargo install --git https://github.com/thaberkern/TaskMage.git
+```
+
+#### OpenCode Setup & Configuration
+
+##### Project-level Configuration (`opencode.json`)
+Add the `taskmage` MCP server to `opencode.json` in your project root:
 ```json
 {
   "mcp": {
@@ -388,22 +401,56 @@ Add the TaskMage MCP server to your `opencode.json`:
 }
 ```
 
-*(During local development in the TaskMage workspace, you can also use `["cargo", "run", "--quiet", "--", "mcp"]`)*
+##### Global Configuration (`~/.config/opencode/config.json`)
+To enable TaskMage across all workspaces in OpenCode, add the server to your user configuration:
+```json
+{
+  "mcp": {
+    "servers": {
+      "taskmage": {
+        "command": ["taskmage", "mcp"],
+        "type": "local"
+      }
+    }
+  }
+}
+```
 
-#### Claude Code Configuration
-Register TaskMage directly via Claude Code CLI:
+#### Claude Code Setup & Configuration
+Register TaskMage directly into Claude Code using the CLI:
 ```bash
+# Add TaskMage as local MCP server
 claude mcp add taskmage -- taskmage mcp
+
+# Verify registration
+claude mcp list
 ```
 
 #### Available MCP Tools
-- `taskmage_list_tasks(status?, priority?, tag?, all?)`: Lists tasks as structured JSON objects.
-- `taskmage_get_task(id)`: Retrieves a specific task with all metadata and notes.
+- `taskmage_list_tasks(status?, priority?, tag?, all?)`: Lists current tasks with structured JSON metadata.
+- `taskmage_get_task(id)`: Retrieves a specific task with all attributes, section headings, and notes.
 - `taskmage_add_task(title, status?, priority?, tags?, due_date?, section?, notes?)`: Creates a new task and writes it directly to `TASKS.md`.
-- `taskmage_update_task(id, ...)`: Updates attributes of an existing task.
+- `taskmage_update_task(id, ...)`: Updates task attributes (title, status, priority, tags, due date, notes, completed).
 - `taskmage_complete_task(id)`: Marks a task as completed and sets the status to your configured completion status.
-- `taskmage_delete_task(id)`: Removes a task from the document.
-- **Resource**: `taskmage://tasks` provides the complete raw Markdown document to the model.
+- `taskmage_delete_task(id)`: Removes a task from the Markdown document.
+- **MCP Resource**: `taskmage://tasks` exposes the complete Markdown task file as context.
+
+#### Example Agent Interactions (Natural Language Prompts)
+Once configured, you can simply instruct OpenCode or Claude Code naturally:
+- *"Which tasks are currently open in TaskMage?"*
+- *"Create a high priority task 'Refactor storage module' with tags #refactor #storage and due date 2026-12-31"*
+- *"Mark the refactoring task as completed"*
+- *"Show me the details and notes for task `t-welcome`"*
+
+### 3. Live Multi-Terminal Workflow (TUI + AI Agent)
+
+TaskMage includes **live file change detection and auto-reload**:
+- Keep the interactive TaskMage TUI open in one terminal window or tmux pane.
+- Work with OpenCode or Claude Code in another window.
+- Whenever the AI agent adds, updates, or checks off tasks via MCP or CLI, the TaskMage TUI automatically detects the file changes on disk (every ~250ms) and **refreshes the screen in real-time**.
+- Cursor positions and active selections are safely preserved across reloads.
+- If you are currently typing in an edit modal, auto-reload automatically pauses until the modal is closed to protect your active input from being overwritten.
+- You can also trigger an immediate manual reload at any time by pressing `[r]` or `[F5]`.
 
 ---
 

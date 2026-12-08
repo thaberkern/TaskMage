@@ -16,6 +16,7 @@ use ratatui::Frame;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant, SystemTime};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum MainTab {
@@ -45,6 +46,8 @@ pub struct App {
     pub selected_task_index: usize,
     pub status_message: Option<String>,
     pub should_quit: bool,
+    pub last_file_modified: Option<SystemTime>,
+    pub last_mtime_check: Instant,
 }
 
 impl App {
@@ -62,6 +65,7 @@ impl App {
                     let serialized = serialize(&document);
                     let _ = fs::write(&path, serialized);
                 }
+                let last_file_modified = fs::metadata(&path).and_then(|m| m.modified()).ok();
                 Ok(Self {
                     view: AppView::TaskList,
                     active_tab: MainTab::List,
@@ -74,6 +78,8 @@ impl App {
                     selected_task_index: 0,
                     status_message: Some(messages.msg_loaded().to_string()),
                     should_quit: false,
+                    last_file_modified,
+                    last_mtime_check: Instant::now(),
                 })
             }
             PathResolution::NeedsOnboarding => Ok(Self {
@@ -88,6 +94,8 @@ impl App {
                 selected_task_index: 0,
                 status_message: None,
                 should_quit: false,
+                last_file_modified: None,
+                last_mtime_check: Instant::now(),
             }),
         }
     }
@@ -198,6 +206,8 @@ impl App {
             let serialized = serialize(&document);
             let _ = fs::write(&target_path, serialized);
         }
+        self.last_file_modified = fs::metadata(&target_path).and_then(|m| m.modified()).ok();
+        self.last_mtime_check = Instant::now();
         self.document = document;
         self.tasks_file = Some(target_path);
         self.selected_task_index = 0;
@@ -250,6 +260,9 @@ impl App {
                         .msg_hide_completed_toggled(self.config.hide_completed)
                         .to_string(),
                 );
+            }
+            KeyCode::Char('r') | KeyCode::F(5) => {
+                self.reload_from_file(true)?;
             }
             KeyCode::Char('D') => {
                 let completed_count = self.document.tasks().iter().filter(|t| t.completed).count();
@@ -880,6 +893,9 @@ impl App {
                         .to_string(),
                 );
             }
+            KeyCode::Char('r') | KeyCode::F(5) => {
+                self.reload_from_file(true)?;
+            }
             KeyCode::Char('D') => {
                 let completed_count = self.document.tasks().iter().filter(|t| t.completed).count();
                 if completed_count == 0 {
@@ -1026,8 +1042,98 @@ impl App {
             self.document.ensure_unique_ids();
             let serialized = serialize(&self.document);
             fs::write(path, serialized)?;
+            self.last_file_modified = fs::metadata(path).and_then(|m| m.modified()).ok();
+            self.last_mtime_check = Instant::now();
         }
         Ok(())
+    }
+
+    pub fn reload_from_file(&mut self, is_manual: bool) -> io::Result<bool> {
+        let Some(ref path) = self.tasks_file else {
+            return Ok(false);
+        };
+
+        let current_selected_id = self
+            .visible_tasks()
+            .get(self.selected_task_index)
+            .map(|t| t.id.clone());
+
+        let content = fs::read_to_string(path)?;
+        let mut document = parse(&content);
+        let ids_assigned = document.ensure_unique_ids();
+        if ids_assigned {
+            let serialized = serialize(&document);
+            let _ = fs::write(path, serialized);
+        }
+        self.document = document;
+        self.last_file_modified = fs::metadata(path).and_then(|m| m.modified()).ok();
+
+        // Restore selection
+        let visible = self.visible_tasks();
+        if let Some(ref id) = current_selected_id {
+            if let Some(pos) = visible.iter().position(|t| t.id == *id) {
+                self.selected_task_index = pos;
+            } else if self.selected_task_index >= visible.len() {
+                self.selected_task_index = visible.len().saturating_sub(1);
+            }
+        } else if self.selected_task_index >= visible.len() {
+            self.selected_task_index = visible.len().saturating_sub(1);
+        }
+
+        // Clamp kanban selection if in Kanban view
+        let col_count = self.config.statuses.len();
+        if self.kanban_col_index >= col_count && col_count > 0 {
+            self.kanban_col_index = col_count - 1;
+        }
+        let col_tasks_len = self.get_kanban_tasks(self.kanban_col_index).len();
+        if self.kanban_row_index >= col_tasks_len && col_tasks_len > 0 {
+            self.kanban_row_index = col_tasks_len - 1;
+        } else if col_tasks_len == 0 {
+            self.kanban_row_index = 0;
+        }
+
+        if is_manual {
+            self.status_message = Some(self.messages().msg_manual_reload().to_string());
+        } else {
+            self.status_message = Some(self.messages().msg_external_reload().to_string());
+        }
+
+        Ok(true)
+    }
+
+    pub fn tick(&mut self) -> io::Result<bool> {
+        let now = Instant::now();
+        if now.duration_since(self.last_mtime_check) < Duration::from_millis(250) {
+            return Ok(false);
+        }
+        self.last_mtime_check = now;
+
+        // Pause auto-reload while user is actively editing in modals or onboarding
+        match &self.view {
+            AppView::TaskModal(_) | AppView::Onboarding(_) => {
+                return Ok(false);
+            }
+            _ => {}
+        }
+
+        let Some(ref path) = self.tasks_file else {
+            return Ok(false);
+        };
+
+        let current_mtime = match fs::metadata(path).and_then(|m| m.modified()) {
+            Ok(m) => m,
+            Err(_) => return Ok(false),
+        };
+
+        if let Some(last_mtime) = self.last_file_modified {
+            if current_mtime > last_mtime {
+                return self.reload_from_file(false);
+            }
+        } else {
+            self.last_file_modified = Some(current_mtime);
+        }
+
+        Ok(false)
     }
 
     pub fn render(&self, frame: &mut Frame) {

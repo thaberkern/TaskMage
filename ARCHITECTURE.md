@@ -83,7 +83,7 @@ The codebase follows a modular clean-architecture design:
 
 ### ADR-005: Interactive UI Components, Tabs & Navigation
 - **Decision**: Provide modern, visually appealing TUI elements:
-  - **Version in Title**: Header bars consistently display the application version (e.g. `🔮 TaskMage v0.9.0`).
+  - **Version in Title**: Header bars consistently display the application version (e.g. `🔮 TaskMage v0.9.1`).
   - **Tab Navigation**: Header contains tabs `[ 1: Liste ]` and `[ 2: Kanban ]` directly switchable via keys `1` and `2`.
   - **Main View Layout (Tab 1: List)**:
     - Configurable layout orientation: **Horizontal (side-by-side, 60/40)** or **Vertical (stacked)**.
@@ -163,4 +163,17 @@ The codebase follows a modular clean-architecture design:
     - MCP Tools: `taskmage_list_tasks`, `taskmage_get_task`, `taskmage_add_task`, `taskmage_update_task`, `taskmage_complete_task`, `taskmage_delete_task`.
     - MCP Resource: `taskmage://tasks` providing full Markdown file content.
 - **Status**: Accepted.
+
+### ADR-011: Live External File Change Detection & Auto-Reload
+- **Decision**: Monitor tasks file modification time (`mtime`) on event loop ticks to automatically reload externally modified Markdown content, supplemented by manual reload keys (`[r]`, `[F5]`).
+- **Context**: When external processes (e.g. AI agents via MCP/CLI, git pulls, or external text editors) modify `TASKS.md`, the interactive TUI should reflect these updates live without requiring an app restart.
+- **Architecture**:
+  - `App` tracks `last_file_modified: Option<SystemTime>` and throttles checks via `last_mtime_check: Instant` (every ~250ms).
+  - `App::tick()` queries filesystem metadata. If `mtime > last_file_modified`:
+    - Auto-reload is automatically paused when active modals (`AppView::TaskModal` or `AppView::Onboarding`) are open to protect ongoing user input.
+    - Otherwise, re-parses `Document` and preserves active cursor selection using task `id`.
+    - Displays contextual status message (`⚡ Aufgaben extern aktualisiert` / `⚡ Tasks updated externally`).
+  - Manual reload shortcut (`r` / `F5`) allows forcing an immediate reload from disk at any time.
+- **Status**: Accepted.
+
 

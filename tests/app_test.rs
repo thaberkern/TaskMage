@@ -624,3 +624,116 @@ fn test_curated_themes_and_settings_selection() {
         assert_eq!(s.current_theme().name, "Nord Light");
     }
 }
+
+#[test]
+fn test_external_file_change_auto_reload_on_tick() {
+    let dir = tempdir().unwrap();
+    let dir_path = dir.path().to_path_buf();
+    let tasks_file = dir_path.join("tasks.md");
+
+    fs::write(
+        &tasks_file,
+        "# Aufgaben\n\n- [ ] Task 1 @status(\"Offen\") <!-- id: t-1 -->\n",
+    )
+    .unwrap();
+
+    let mut app = App::new(Some("tasks.md"), dir_path).unwrap();
+    assert_eq!(app.document.tasks().len(), 1);
+    assert_eq!(app.document.tasks()[0].id, "t-1");
+
+    // Modify file externally on disk
+    std::thread::sleep(std::time::Duration::from_millis(15));
+    fs::write(
+        &tasks_file,
+        "# Aufgaben\n\n- [ ] Task 1 @status(\"Offen\") <!-- id: t-1 -->\n- [ ] Task 2 @status(\"Offen\") <!-- id: t-2 -->\n",
+    )
+    .unwrap();
+
+    // Fast-forward last_mtime_check so throttling passes
+    app.last_mtime_check = std::time::Instant::now() - std::time::Duration::from_millis(300);
+
+    let reloaded = app.tick().unwrap();
+    assert!(reloaded, "app.tick() should reload when file changed");
+    assert_eq!(app.document.tasks().len(), 2);
+    assert_eq!(app.document.tasks()[1].id, "t-2");
+    assert!(
+        app.status_message.as_ref().unwrap().contains("extern")
+            || app.status_message.as_ref().unwrap().contains("externally")
+    );
+}
+
+#[test]
+fn test_auto_reload_paused_during_modal() {
+    let dir = tempdir().unwrap();
+    let dir_path = dir.path().to_path_buf();
+    let tasks_file = dir_path.join("tasks.md");
+
+    fs::write(
+        &tasks_file,
+        "# Aufgaben\n\n- [ ] Task 1 @status(\"Offen\") <!-- id: t-1 -->\n",
+    )
+    .unwrap();
+
+    let mut app = App::new(Some("tasks.md"), dir_path).unwrap();
+
+    // Open task create modal ('a')
+    app.handle_key(key(KeyCode::Char('a'))).unwrap();
+    assert!(matches!(app.view, AppView::TaskModal(_)));
+
+    // Modify file on disk externally
+    std::thread::sleep(std::time::Duration::from_millis(15));
+    fs::write(
+        &tasks_file,
+        "# Aufgaben\n\n- [ ] Modified Externally <!-- id: t-mod -->\n",
+    )
+    .unwrap();
+
+    app.last_mtime_check = std::time::Instant::now() - std::time::Duration::from_millis(300);
+
+    // tick() should be paused during modal to protect user input
+    let reloaded = app.tick().unwrap();
+    assert!(!reloaded, "Reload must be paused during active modal");
+    assert_eq!(app.document.tasks().len(), 1);
+    assert_eq!(app.document.tasks()[0].id, "t-1");
+
+    // Cancel modal with Esc
+    app.handle_key(key(KeyCode::Esc)).unwrap();
+    assert!(matches!(app.view, AppView::TaskList));
+
+    // Now tick should reload
+    app.last_mtime_check = std::time::Instant::now() - std::time::Duration::from_millis(300);
+    let reloaded_after = app.tick().unwrap();
+    assert!(reloaded_after, "Reload must resume after closing modal");
+    assert_eq!(app.document.tasks()[0].id, "t-mod");
+}
+
+#[test]
+fn test_manual_reload_shortcut() {
+    let dir = tempdir().unwrap();
+    let dir_path = dir.path().to_path_buf();
+    let tasks_file = dir_path.join("tasks.md");
+
+    fs::write(
+        &tasks_file,
+        "# Aufgaben\n\n- [ ] Initial Task <!-- id: t-init -->\n",
+    )
+    .unwrap();
+
+    let mut app = App::new(Some("tasks.md"), dir_path).unwrap();
+
+    // Modify file on disk
+    fs::write(
+        &tasks_file,
+        "# Aufgaben\n\n- [ ] Updated Task <!-- id: t-updated -->\n",
+    )
+    .unwrap();
+
+    // Press 'r' for manual reload
+    app.handle_key(key(KeyCode::Char('r'))).unwrap();
+    assert_eq!(app.document.tasks().len(), 1);
+    assert_eq!(app.document.tasks()[0].id, "t-updated");
+    assert!(
+        app.status_message.as_ref().unwrap().contains("neu geladen")
+            || app.status_message.as_ref().unwrap().contains("reloaded")
+    );
+}

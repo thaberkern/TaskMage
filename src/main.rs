@@ -32,9 +32,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 fn run_app(terminal: &mut terminal::Tui, app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     while !app.should_quit {
+        app.tick()?;
         terminal.draw(|f| app.render(f))?;
 
-        if event::poll(Duration::from_millis(50))?
+        if event::poll(Duration::from_millis(100))?
             && let Event::Key(key) = event::read()?
             && key.kind == KeyEventKind::Press
         {

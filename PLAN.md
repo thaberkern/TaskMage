@@ -1,7 +1,7 @@
 # TaskMage Implementation Plan
 
 ## Current Status
-- **Active Phase**: Phase 14 Completed (Headless CLI & Model Context Protocol MCP Integration Fully Verified)
+- **Active Phase**: Phase 15 Completed (Live External File Change Detection & Auto-Reload Fully Verified)
 - **Last Updated**: 2026-12-08
 
 ---
@@ -103,7 +103,7 @@
 ### Phase 6: Final Verification, Polish & Release Readiness
 - [x] Run complete test suite and linters across the entire workspace (`cargo fmt`, `clippy`, `test`, `build --release`)
 - [x] Validate end-to-end user workflows
-- [x] Tag and release v0.5.0, v0.6.0, v0.7.0, v0.7.1, v0.8.0, and v0.9.0
+- [x] Tag and release v0.5.0, v0.6.0, v0.7.0, v0.7.1, v0.8.0, v0.9.0, and v0.9.1
 - [x] Prompt user for final Git commit
 
 ### Phase 7: Interactive Settings Area (Status & Configuration Management)
@@ -248,6 +248,23 @@
 - [x] Update `README.md` and `ARCHITECTURE.md` (ADR-010)
 - [x] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
 - [x] Prompt user for Git commit approval for Phase 14
+
+### Phase 15: Live External File Change Detection & Agent Setup Guide
+- [x] Implement mtime tracking (`last_file_modified: Option<SystemTime>`) and throttled check (`last_mtime_check: Instant`, ~250ms) in `src/app.rs`
+- [x] Implement safe document auto-reload on `app.tick()`:
+  - Preserves selected task cursor by stable task ID
+  - Clamps Kanban card indices safely
+  - Pauses auto-reload while user is actively typing in edit modals (`TaskModal`, `Onboarding`)
+  - Displays localized status notification (`⚡ Aufgaben extern aktualisiert` / `⚡ Tasks updated externally`)
+- [x] Wire `app.tick()` into terminal drawing event loop in `src/main.rs`
+- [x] Support manual reload shortcuts (`r` and `F5`) in List and Kanban views
+- [x] Add localized messages in `src/i18n/mod.rs` (DE / EN) and update footer shortcuts
+- [x] Expand `README.md` with comprehensive MCP installation and usage instructions for OpenCode and Claude Code, plus multi-terminal workflow guide
+- [x] Write unit & integration tests in `tests/app_test.rs`
+- [x] Update `ARCHITECTURE.md` (ADR-011)
+- [x] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
+- [x] Prompt user for Git commit approval for Phase 15
+
 
 
 

@@ -229,10 +229,10 @@ impl Messages {
     pub fn footer_shortcuts_list(&self) -> &'static str {
         match self.lang {
             Language::De => {
-                "[a] Neu  [e] Edit  [d/Entf] Löschen  [D] Erledigte löschen  [x] Filter  [Space] Abhaken  [s] Status  [c] Settings  [q] Beenden"
+                "[a] Neu  [e] Edit  [d/Entf] Löschen  [D] Erledigte löschen  [x] Filter  [r] Neu laden  [Space] Abhaken  [s] Status  [c] Settings  [q] Beenden"
             }
             Language::En => {
-                "[a] Add  [e] Edit  [d/Del] Delete  [D] Purge done  [x] Filter  [Space] Check  [s] Status  [c] Settings  [q] Quit"
+                "[a] Add  [e] Edit  [d/Del] Delete  [D] Purge done  [x] Filter  [r] Reload  [Space] Check  [s] Status  [c] Settings  [q] Quit"
             }
         }
     }
@@ -240,10 +240,10 @@ impl Messages {
     pub fn footer_shortcuts_kanban(&self) -> &'static str {
         match self.lang {
             Language::De => {
-                "[1: Liste] [2: Kanban] | [←/→] Spalte  [↑/↓] Karte  [H/L] Verschieben  [x] Filter  [D] Erledigte löschen  [c] Settings"
+                "[1: Liste] [2: Kanban] | [←/→] Spalte  [↑/↓] Karte  [H/L] Verschieben  [x] Filter  [r] Neu laden  [D] Erledigte löschen  [c] Settings"
             }
             Language::En => {
-                "[1: List] [2: Kanban] | [←/→] Column  [↑/↓] Card  [H/L] Shift  [x] Filter  [D] Purge done  [c] Settings"
+                "[1: List] [2: Kanban] | [←/→] Column  [↑/↓] Card  [H/L] Shift  [x] Filter  [r] Reload  [D] Purge done  [c] Settings"
             }
         }
     }
@@ -657,6 +657,20 @@ impl Messages {
             (Language::De, false) => "Alle Aufgaben werden angezeigt.",
             (Language::En, true) => "Completed tasks hidden.",
             (Language::En, false) => "All tasks shown.",
+        }
+    }
+
+    pub fn msg_external_reload(&self) -> &'static str {
+        match self.lang {
+            Language::De => "⚡ Aufgaben extern aktualisiert.",
+            Language::En => "⚡ Tasks updated externally.",
+        }
+    }
+
+    pub fn msg_manual_reload(&self) -> &'static str {
+        match self.lang {
+            Language::De => "Aufgaben neu von Datei geladen.",
+            Language::En => "Tasks reloaded from file.",
         }
     }
 }
