@@ -31,7 +31,7 @@
 ### Terminal User Interface Preview
 
 ```text
-┌─ 🔮 TaskMage v0.7.1 • [ 1: Liste ] [ 2: Kanban ] • TASKS.md ───────────────────────┐
+┌─ 🔮 TaskMage v0.8.0 • [ 1: Liste ] [ 2: Kanban ] • TASKS.md ───────────────────────┐
 │ Aufgaben (3)                            │ Details                               │
 │▶ [ ] Build feature @status("In Umse...  │ Title:     Build feature              │
 │      #backend !high <!-- id: t-1 -->    │ Status:    [ ] In Umsetzung           │
@@ -60,6 +60,16 @@
   - **3rd Criterion**: Due date (earliest due dates first, tasks without deadlines at the end of their priority group).
 - 📅 **Due Dates & Deadlines**:
   - Optional `@due(YYYY-MM-DD)` attribute with visual `📅 YYYY-MM-DD` badges in the list view and Kanban cards.
+- 🎨 **10 Curated Terminal Themes**:
+  - **Dark Mode**: Dracula (default), Catppuccin Mocha, Nord, Tokyo Night, Gruvbox Dark.
+  - **Light Mode**: Solarized Light (default), Catppuccin Latte, Nord Light, Tokyo Night Day, Gruvbox Light.
+  - Instant live preview when switching themes in Settings.
+- 👁️ **Hide Completed Tasks Filter (`x`)**:
+  - Quick toggle to hide or show completed tasks instantly across List and Kanban views.
+  - Configurable default in `.taskmage.toml`.
+- 🗑️ **Enhanced Deletion & Bulk Purge (`D`)**:
+  - Delete individual tasks with `d` or `Delete` key.
+  - Bulk purge (`D` / Shift+D) to delete all completed tasks with safety confirmation.
 - 🔄 **Customizable Workflow Statuses**:
   - Supports custom pipelines: `In Planung` → `Offen` → `In Umsetzung` → `In Test` → `Erledigt` (or `Planned` → `To Do` → `In Progress` → `In Review` → `Done`).
   - Fully reorderable and editable in the interactive Settings screen or `.taskmage.toml`.
@@ -209,10 +219,12 @@ Ensure `~/.local/bin` is in your `PATH`.
 | `↓` / `j` | Select next task / card |
 | `Space` | Toggle task completion (`[ ]` ↔ `[✓]`) |
 | `s` | Cycle task status to next workflow step |
-| `c` / `o` | Open **Settings** (status pipeline & layout) |
+| `x` | **Quick toggle**: Hide/show completed tasks |
+| `d` / `Delete` | **Delete task** (opens confirmation modal) |
+| `D` (Shift+D) | **Purge completed tasks** (bulk deletion with confirmation) |
+| `c` / `o` | Open **Settings** (themes, status pipeline & layout) |
 | `a` | **Add task** (pre-selects column status in Kanban) |
 | `e` | **Edit task** (opens modal) |
-| `d` | **Delete task** (opens confirmation modal) |
 | `q` / `Esc` | Quit TaskMage |
 
 ### Kanban Board Specifics (`[2]`)
@@ -228,15 +240,19 @@ Ensure `~/.local/bin` is in your `PATH`.
 
 | Key | Action |
 | :--- | :--- |
-| `1` / `2` / `Space` | Toggle layout (Horizontal side-by-side vs. Vertical stacked) |
-| `Tab` | Switch focus between Layout, Status List, [Speichern], and [Zurück] |
+| `Tab` / `Shift+Tab` | Navigate settings sections (Layout, Hide Done, Themes, Language, Statuses, Save, Back) |
+| `1` / `2` / `Space` | Toggle layout (Horizontal vs. Vertical) or toggle Hide Completed |
+| `Space` / `m` | In Theme setting: Toggle Dark Mode ↔ Light Mode |
+| `1` .. `5` / `←`/`→` | In Theme setting: Select curated color palette with **instant live preview** |
 | `↑` / `k` / `↓` / `j` | Select status in pipeline |
 | `Shift + ↑` / `K` | Move status up in workflow pipeline |
 | `Shift + ↓` / `J` | Move status down in workflow pipeline |
-| `Space` | Set selected status as **Completion Status [✓]** |
+| `Space` | In Status list: Set selected status as **Completion Status [✓]** |
 | `a` | Add new status |
-| `e` | Rename selected status |
+| `e` / `Enter` | Rename selected status |
 | `d` | Remove status (minimum of 2 protected) |
+| `Enter` | Save settings (or edit status) |
+| `Esc` / `q` / `c` | Return to task view |
 | `Enter` | Save settings (or edit status) |
 | `Esc` / `q` / `c` | Return to task view |
 
@@ -303,6 +319,18 @@ layout = "horizontal"
 
 # Language: "auto" (detect OS locale), "de" (German), or "en" (English)
 language = "auto"
+
+# Theme mode: "dark" or "light"
+theme = "dark"
+
+# Curated palette for dark mode: "dracula", "catppuccin-mocha", "nord", "tokyo-night", "gruvbox-dark"
+dark_theme = "dracula"
+
+# Curated palette for light mode: "solarized-light", "catppuccin-latte", "nord-light", "tokyo-night-day", "gruvbox-light"
+light_theme = "solarized-light"
+
+# Whether completed tasks should be hidden by default
+hide_completed = false
 ```
 
 You can customize this configuration directly or interactively through the in-app Settings screen (`c`).

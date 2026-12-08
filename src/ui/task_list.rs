@@ -15,6 +15,7 @@ pub struct MainViewContext<'a> {
     pub document: &'a Document,
     pub selected_index: usize,
     pub layout_mode: ListLayout,
+    pub hide_completed: bool,
     pub tasks_file: Option<&'a Path>,
     pub status_message: Option<&'a str>,
     pub messages: &'a Messages,
@@ -44,7 +45,7 @@ pub fn render_main_view(ctx: MainViewContext<'_>, frame: &mut Frame) {
         ThemeMode::Light => (Color::White, ctx.theme.primary),
     };
 
-    let header_line = Line::from(vec![
+    let mut header_spans = vec![
         Span::styled(
             format!(" 🔮 TaskMage v{} ", env!("CARGO_PKG_VERSION")),
             Style::default()
@@ -68,7 +69,22 @@ pub fn render_main_view(ctx: MainViewContext<'_>, frame: &mut Frame) {
         ),
         Span::styled(" • ", Style::default().fg(ctx.theme.text_muted)),
         Span::styled(&file_display, Style::default().fg(ctx.theme.accent)),
-    ]);
+    ];
+
+    if ctx.hide_completed {
+        header_spans.push(Span::styled(
+            " • ",
+            Style::default().fg(ctx.theme.text_muted),
+        ));
+        header_spans.push(Span::styled(
+            " 👁️ Erledigte ausgeblendet [x] ",
+            Style::default()
+                .fg(ctx.theme.warning)
+                .add_modifier(Modifier::BOLD),
+        ));
+    }
+
+    let header_line = Line::from(header_spans);
 
     let header = Paragraph::new(header_line).block(
         Block::default()
@@ -89,7 +105,13 @@ pub fn render_main_view(ctx: MainViewContext<'_>, frame: &mut Frame) {
         .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
         .split(chunks[1]);
 
-    let tasks = ctx.document.sorted_tasks();
+    let all_tasks = ctx.document.sorted_tasks();
+    let tasks: Vec<&Task> = if ctx.hide_completed {
+        all_tasks.into_iter().filter(|t| !t.completed).collect()
+    } else {
+        all_tasks
+    };
+
     let selected_index = if tasks.is_empty() {
         0
     } else {
@@ -101,6 +123,7 @@ pub fn render_main_view(ctx: MainViewContext<'_>, frame: &mut Frame) {
     render_list_pane(
         &tasks,
         selected_index,
+        ctx.hide_completed,
         ctx.messages,
         ctx.theme,
         body_chunks[0],
@@ -149,6 +172,7 @@ pub fn render_main_view(ctx: MainViewContext<'_>, frame: &mut Frame) {
 fn render_list_pane(
     tasks: &[&Task],
     selected_index: usize,
+    hide_completed: bool,
     messages: &Messages,
     theme: &Theme,
     area: Rect,
@@ -240,8 +264,18 @@ fn render_list_pane(
         })
         .collect();
 
+    let filter_badge = if hide_completed {
+        " [👁️ Filter aktiv] "
+    } else {
+        ""
+    };
     let list_block = Block::default()
-        .title(format!(" {} ({}) ", messages.pane_tasks(), tasks.len()))
+        .title(format!(
+            " {} ({}){} ",
+            messages.pane_tasks(),
+            tasks.len(),
+            filter_badge
+        ))
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(theme.border));

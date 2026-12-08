@@ -139,3 +139,25 @@ fn test_i18n_language_choice_and_templates() {
     let loaded = Config::load_from_dir(dir_path).unwrap().unwrap();
     assert_eq!(loaded.language, LanguageChoice::En);
 }
+
+#[test]
+fn test_config_theme_and_hide_completed_serialization() {
+    use taskmage::ui::theme::{DarkTheme, LightTheme, ThemeMode};
+
+    let dir = tempdir().unwrap();
+    let dir_path = dir.path();
+
+    let config = Config::new("tasks.md")
+        .with_theme(ThemeMode::Dark)
+        .with_dark_theme(DarkTheme::TokyoNight)
+        .with_light_theme(LightTheme::CatppuccinLatte)
+        .with_hide_completed(true);
+    config.save_to_dir(dir_path).unwrap();
+
+    let loaded = Config::load_from_dir(dir_path).unwrap().unwrap();
+    assert_eq!(loaded.theme, ThemeMode::Dark);
+    assert_eq!(loaded.dark_theme, DarkTheme::TokyoNight);
+    assert_eq!(loaded.light_theme, LightTheme::CatppuccinLatte);
+    assert!(loaded.hide_completed);
+    assert_eq!(loaded.active_theme().name, "Tokyo Night");
+}

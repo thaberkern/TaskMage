@@ -1,6 +1,6 @@
 use crate::config::ListLayout;
 use crate::i18n::{LanguageChoice, Messages};
-use crate::ui::theme::{Theme, ThemeMode};
+use crate::ui::theme::{DarkTheme, LightTheme, Theme, ThemeMode};
 use ratatui::{
     Frame,
     layout::{Alignment, Constraint, Direction, Layout, Rect},
@@ -12,6 +12,7 @@ use ratatui::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingsFocus {
     LayoutToggle,
+    HideCompletedToggle,
     ThemeToggle,
     LanguageToggle,
     StatusList,
@@ -30,7 +31,10 @@ pub struct StatusDialogState {
 pub struct SettingsState {
     pub layout: ListLayout,
     pub theme: ThemeMode,
+    pub dark_theme: DarkTheme,
+    pub light_theme: LightTheme,
     pub language: LanguageChoice,
+    pub hide_completed: bool,
     pub statuses: Vec<String>,
     pub completed_status: String,
     pub selected_index: usize,
@@ -40,17 +44,24 @@ pub struct SettingsState {
 }
 
 impl SettingsState {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         layout: ListLayout,
         theme: ThemeMode,
+        dark_theme: DarkTheme,
+        light_theme: LightTheme,
         language: LanguageChoice,
+        hide_completed: bool,
         statuses: Vec<String>,
         completed_status: String,
     ) -> Self {
         Self {
             layout,
             theme,
+            dark_theme,
+            light_theme,
             language,
+            hide_completed,
             statuses,
             completed_status,
             selected_index: 0,
@@ -60,14 +71,69 @@ impl SettingsState {
         }
     }
 
+    pub fn current_theme(&self) -> Theme {
+        match self.theme {
+            ThemeMode::Dark => self.dark_theme.to_theme(),
+            ThemeMode::Light => self.light_theme.to_theme(),
+        }
+    }
+
     pub fn toggle_layout(&mut self) {
         self.layout = self.layout.toggle();
         self.status_message = Some(format!("Layout: {}", self.layout.label()));
     }
 
-    pub fn toggle_theme(&mut self) {
+    pub fn toggle_hide_completed(&mut self) {
+        self.hide_completed = !self.hide_completed;
+        self.status_message = Some(if self.hide_completed {
+            "Erledigte Aufgaben: Ausgeblendet".to_string()
+        } else {
+            "Erledigte Aufgaben: Angezeigt".to_string()
+        });
+    }
+
+    pub fn toggle_theme_mode(&mut self) {
         self.theme = self.theme.toggle();
-        self.status_message = Some(format!("Theme: {}", self.theme.label()));
+        self.status_message = Some(format!("Mode: {}", self.theme.label()));
+    }
+
+    pub fn cycle_theme_variant(&mut self, forward: bool) {
+        match self.theme {
+            ThemeMode::Dark => {
+                self.dark_theme = if forward {
+                    self.dark_theme.next()
+                } else {
+                    self.dark_theme.prev()
+                };
+                self.status_message = Some(format!("Dark Theme: {}", self.dark_theme.label()));
+            }
+            ThemeMode::Light => {
+                self.light_theme = if forward {
+                    self.light_theme.next()
+                } else {
+                    self.light_theme.prev()
+                };
+                self.status_message = Some(format!("Light Theme: {}", self.light_theme.label()));
+            }
+        }
+    }
+
+    pub fn set_theme_variant_index(&mut self, idx: usize) {
+        match self.theme {
+            ThemeMode::Dark => {
+                if let Some(t) = DarkTheme::ALL.get(idx) {
+                    self.dark_theme = *t;
+                    self.status_message = Some(format!("Dark Theme: {}", self.dark_theme.label()));
+                }
+            }
+            ThemeMode::Light => {
+                if let Some(t) = LightTheme::ALL.get(idx) {
+                    self.light_theme = *t;
+                    self.status_message =
+                        Some(format!("Light Theme: {}", self.light_theme.label()));
+                }
+            }
+        }
     }
 
     pub fn cycle_language(&mut self) {
@@ -117,11 +183,11 @@ impl SettingsState {
             self.completed_status = last.clone();
         }
 
-        if self.selected_index >= self.statuses.len() && !self.statuses.is_empty() {
-            self.selected_index = self.statuses.len() - 1;
+        if self.selected_index >= self.statuses.len() {
+            self.selected_index = self.statuses.len().saturating_sub(1);
         }
 
-        self.status_message = Some(format!("Status '{removed}' removed."));
+        self.status_message = Some(format!("Status '{removed}' deleted."));
         true
     }
 
@@ -143,56 +209,71 @@ impl SettingsState {
         }
     }
 
+    pub fn cancel_dialog(&mut self) {
+        self.editing_dialog = None;
+    }
+
     pub fn confirm_dialog(&mut self, messages: &Messages) -> bool {
-        let Some(dialog) = &mut self.editing_dialog else {
-            return false;
+        let (is_new, input) = match &self.editing_dialog {
+            Some(d) => (d.is_new, d.input.trim().to_string()),
+            None => return false,
         };
 
-        let trimmed = dialog.input.trim().to_string();
-        if trimmed.is_empty() {
-            dialog.error_message = Some(messages.settings_err_empty().to_string());
+        if input.is_empty() {
+            if let Some(dialog) = &mut self.editing_dialog {
+                dialog.error_message = Some(messages.settings_err_empty().to_string());
+            }
             return false;
         }
 
-        if dialog.is_new {
-            if self
-                .statuses
-                .iter()
-                .any(|s| s.eq_ignore_ascii_case(&trimmed))
-            {
+        let exists = self.statuses.iter().enumerate().any(|(idx, s)| {
+            s.eq_ignore_ascii_case(&input) && (is_new || idx != self.selected_index)
+        });
+
+        if exists {
+            if let Some(dialog) = &mut self.editing_dialog {
                 dialog.error_message = Some(messages.settings_err_exists().to_string());
-                return false;
             }
-            self.statuses.push(trimmed.clone());
+            return false;
+        }
+
+        if is_new {
+            self.statuses.push(input.clone());
             self.selected_index = self.statuses.len() - 1;
-            self.status_message = Some(format!("Status '{trimmed}' added."));
+            self.status_message = Some(format!("Status '{input}' added."));
         } else {
             let old_name = self.statuses[self.selected_index].clone();
+            self.statuses[self.selected_index] = input.clone();
             if self.completed_status == old_name {
-                self.completed_status = trimmed.clone();
+                self.completed_status = input.clone();
             }
-            self.statuses[self.selected_index] = trimmed.clone();
-            self.status_message = Some(format!("Status renamed to '{trimmed}'."));
+            self.status_message = Some(format!("Status updated to '{input}'."));
         }
 
         self.editing_dialog = None;
         true
     }
-
-    pub fn cancel_dialog(&mut self) {
-        self.editing_dialog = None;
-    }
 }
 
-pub fn render(state: &SettingsState, messages: &Messages, theme: &Theme, frame: &mut Frame) {
+pub fn render(
+    state: &SettingsState,
+    messages: &Messages,
+    external_theme: &Theme,
+    frame: &mut Frame,
+) {
     let area = frame.area();
+    // Live theme preview: render settings with the active theme configuration
+    let live_theme = state.current_theme();
+    let theme = &live_theme;
+    let _ = external_theme;
 
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(3), // Header
             Constraint::Length(3), // Layout Setting
-            Constraint::Length(3), // Theme Setting
+            Constraint::Length(3), // Hide Completed Setting
+            Constraint::Length(4), // Theme Setting (Mode + Palette)
             Constraint::Length(3), // Language Setting
             Constraint::Min(6),    // Statuses & Help
             Constraint::Length(3), // Action buttons
@@ -273,7 +354,55 @@ pub fn render(state: &SettingsState, messages: &Messages, theme: &Theme, frame: 
     let layout_p = Paragraph::new(layout_line).block(layout_block);
     frame.render_widget(layout_p, chunks[1]);
 
-    // 3. Theme Setting
+    // 3. Hide Completed Setting
+    let is_hide_focused = state.focus == SettingsFocus::HideCompletedToggle;
+    let hide_border = if is_hide_focused {
+        theme.border_focused
+    } else {
+        theme.border
+    };
+
+    let show_all_style = if !state.hide_completed {
+        Style::default()
+            .fg(Color::Black)
+            .bg(theme.primary)
+            .add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(theme.text_muted)
+    };
+
+    let hide_done_style = if state.hide_completed {
+        Style::default()
+            .fg(Color::Black)
+            .bg(theme.primary)
+            .add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(theme.text_muted)
+    };
+
+    let hide_line = Line::from(vec![
+        Span::styled(
+            messages.settings_hide_completed_label(),
+            Style::default().fg(theme.text),
+        ),
+        Span::styled(messages.settings_hide_completed_show(), show_all_style),
+        Span::raw("   "),
+        Span::styled(messages.settings_hide_completed_hide(), hide_done_style),
+        Span::styled(
+            messages.settings_layout_hint(),
+            Style::default().fg(theme.text_muted),
+        ),
+    ]);
+
+    let hide_block = Block::default()
+        .title(messages.settings_hide_completed_title())
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(hide_border));
+    let hide_p = Paragraph::new(hide_line).block(hide_block);
+    frame.render_widget(hide_p, chunks[2]);
+
+    // 4. Theme Setting (Mode + Palette)
     let is_theme_focused = state.focus == SettingsFocus::ThemeToggle;
     let theme_border = if is_theme_focused {
         theme.border_focused
@@ -302,7 +431,7 @@ pub fn render(state: &SettingsState, messages: &Messages, theme: &Theme, frame: 
         Style::default().fg(theme.text_muted)
     };
 
-    let theme_line = Line::from(vec![
+    let theme_line1 = Line::from(vec![
         Span::styled(
             messages.settings_theme_label(),
             Style::default().fg(theme.text),
@@ -311,20 +440,71 @@ pub fn render(state: &SettingsState, messages: &Messages, theme: &Theme, frame: 
         Span::raw("   "),
         Span::styled(messages.settings_theme_light(), light_style),
         Span::styled(
-            messages.settings_layout_hint(),
+            " [Space / m: Modus] ",
             Style::default().fg(theme.text_muted),
         ),
     ]);
+
+    // Palette selection line
+    let mut palette_spans = vec![Span::styled(
+        messages.settings_theme_variant_label(),
+        Style::default().fg(theme.text),
+    )];
+
+    match state.theme {
+        ThemeMode::Dark => {
+            for (i, dt) in DarkTheme::ALL.iter().enumerate() {
+                let is_active = state.dark_theme == *dt;
+                let num = i + 1;
+                let style = if is_active {
+                    Style::default()
+                        .fg(Color::Black)
+                        .bg(theme.accent)
+                        .add_modifier(Modifier::BOLD)
+                } else {
+                    Style::default().fg(theme.text_muted)
+                };
+                if i > 0 {
+                    palette_spans.push(Span::raw(" "));
+                }
+                palette_spans.push(Span::styled(format!(" [{num}: {}] ", dt.label()), style));
+            }
+        }
+        ThemeMode::Light => {
+            for (i, lt) in LightTheme::ALL.iter().enumerate() {
+                let is_active = state.light_theme == *lt;
+                let num = i + 1;
+                let style = if is_active {
+                    Style::default()
+                        .fg(Color::Black)
+                        .bg(theme.accent)
+                        .add_modifier(Modifier::BOLD)
+                } else {
+                    Style::default().fg(theme.text_muted)
+                };
+                if i > 0 {
+                    palette_spans.push(Span::raw(" "));
+                }
+                palette_spans.push(Span::styled(format!(" [{num}: {}] ", lt.label()), style));
+            }
+        }
+    }
+    palette_spans.push(Span::styled(
+        " [1-5 / ←/→] ",
+        Style::default().fg(theme.text_muted),
+    ));
+
+    let theme_line2 = Line::from(palette_spans);
 
     let theme_block = Block::default()
         .title(messages.settings_theme_title())
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(theme_border));
-    let theme_p = Paragraph::new(theme_line).block(theme_block);
-    frame.render_widget(theme_p, chunks[2]);
+    let theme_p = Paragraph::new(vec![theme_line1, theme_line2]).block(theme_block);
+    frame.render_widget(theme_p, chunks[3]);
 
-    // 4. Language Setting
+    // 5. Language Setting
     let is_lang_focused = state.focus == SettingsFocus::LanguageToggle;
     let lang_border = if is_lang_focused {
         theme.border_focused
@@ -370,7 +550,7 @@ pub fn render(state: &SettingsState, messages: &Messages, theme: &Theme, frame: 
         Span::raw("   "),
         Span::styled(" [ 3: English ] ", en_style),
         Span::styled(
-            "  (Toggle with [Space/1/2/3])",
+            messages.settings_layout_hint(),
             Style::default().fg(theme.text_muted),
         ),
     ]);
@@ -381,59 +561,66 @@ pub fn render(state: &SettingsState, messages: &Messages, theme: &Theme, frame: 
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(lang_border));
     let lang_p = Paragraph::new(lang_line).block(lang_block);
-    frame.render_widget(lang_p, chunks[3]);
+    frame.render_widget(lang_p, chunks[4]);
 
-    // 5. Status List & Help Box
-    let body_chunks = Layout::default()
-        .direction(Direction::Horizontal)
-        .constraints([Constraint::Percentage(55), Constraint::Percentage(45)])
-        .split(chunks[4]);
-
-    let is_list_focused = state.focus == SettingsFocus::StatusList;
-    let list_border = if is_list_focused {
+    // 6. Workflow Status Pipeline & Help (Split into List and Sidebar)
+    let is_status_focused = state.focus == SettingsFocus::StatusList;
+    let status_border = if is_status_focused {
         theme.border_focused
     } else {
         theme.border
     };
 
-    let items: Vec<ListItem> = state
+    let body_chunks = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
+        .split(chunks[5]);
+
+    let list_items: Vec<ListItem> = state
         .statuses
         .iter()
         .enumerate()
         .map(|(i, status_name)| {
-            let is_selected = i == state.selected_index && is_list_focused;
+            let is_selected = is_status_focused && i == state.selected_index;
             let is_completed = status_name == &state.completed_status;
 
             let prefix = if is_selected { "▶ " } else { "  " };
+            let (badge_style, badge_text) = if is_completed {
+                (
+                    Style::default()
+                        .fg(theme.success)
+                        .add_modifier(Modifier::BOLD),
+                    messages.settings_completed_badge().to_string(),
+                )
+            } else {
+                (
+                    Style::default().fg(theme.status_color(status_name)),
+                    format!("{}. ", i + 1),
+                )
+            };
 
             let name_style = if is_selected {
-                Style::default()
-                    .fg(theme.accent)
-                    .add_modifier(Modifier::BOLD)
+                match theme.mode {
+                    ThemeMode::Dark => Style::default()
+                        .fg(theme.accent)
+                        .add_modifier(Modifier::BOLD),
+                    ThemeMode::Light => Style::default()
+                        .fg(Color::Black)
+                        .bg(Color::Rgb(254, 225, 125))
+                        .add_modifier(Modifier::BOLD),
+                }
             } else {
                 Style::default().fg(theme.text)
             };
 
-            let mut spans = vec![
+            let line = Line::from(vec![
                 Span::styled(prefix, Style::default().fg(theme.accent)),
-                Span::styled(
-                    format!("{}. ", i + 1),
-                    Style::default().fg(theme.text_muted),
-                ),
+                Span::styled(badge_text, badge_style),
+                Span::raw(" "),
                 Span::styled(status_name, name_style),
-            ];
+            ]);
 
-            if is_completed {
-                spans.push(Span::raw(" "));
-                spans.push(Span::styled(
-                    messages.settings_completed_badge(),
-                    Style::default()
-                        .fg(theme.success)
-                        .add_modifier(Modifier::BOLD),
-                ));
-            }
-
-            ListItem::new(Line::from(spans))
+            ListItem::new(line)
         })
         .collect();
 
@@ -441,25 +628,20 @@ pub fn render(state: &SettingsState, messages: &Messages, theme: &Theme, frame: 
         .title(messages.settings_pipeline_title())
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(list_border));
+        .border_style(Style::default().fg(status_border));
 
-    let list = List::new(items).block(list_block);
+    let list = List::new(list_items).block(list_block);
     frame.render_widget(list, body_chunks[0]);
 
-    // Instructions Box
-    let help_block = Block::default()
-        .title(messages.settings_help_title())
-        .borders(Borders::ALL)
-        .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(theme.text_muted));
-
-    let help_text = vec![
-        Line::from(Span::styled(
-            "Status Pipeline:",
+    // Help Sidebar
+    let help_lines = vec![
+        Line::from(vec![Span::styled(
+            messages.settings_help_title(),
             Style::default()
-                .fg(theme.primary)
+                .fg(theme.accent)
                 .add_modifier(Modifier::BOLD),
-        )),
+        )]),
+        Line::from(""),
         Line::from(vec![
             Span::styled(
                 " [a] ",
@@ -487,13 +669,6 @@ pub fn render(state: &SettingsState, messages: &Messages, theme: &Theme, frame: 
             ),
             Span::styled("Remove selected status", Style::default().fg(theme.text)),
         ]),
-        Line::from(""),
-        Line::from(Span::styled(
-            "Sequence & Completion:",
-            Style::default()
-                .fg(theme.primary)
-                .add_modifier(Modifier::BOLD),
-        )),
         Line::from(vec![
             Span::styled(
                 " [K] / [Shift+↑] ",
@@ -526,35 +701,56 @@ pub fn render(state: &SettingsState, messages: &Messages, theme: &Theme, frame: 
         ]),
     ];
 
-    let help_p = Paragraph::new(help_text).block(help_block);
+    let help_block = Block::default()
+        .title(messages.settings_help_title())
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(theme.border));
+
+    let help_p = Paragraph::new(help_lines).block(help_block);
     frame.render_widget(help_p, body_chunks[1]);
 
-    // 6. Buttons Row
+    // 7. Action Buttons (Save & Back)
     let btn_chunks = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
-        .split(chunks[5]);
+        .split(chunks[6]);
 
-    let save_style = if state.focus == SettingsFocus::SaveButton {
+    let is_save_focused = state.focus == SettingsFocus::SaveButton;
+    let save_border = if is_save_focused {
+        theme.border_focused
+    } else {
+        theme.border
+    };
+    let save_style = if is_save_focused {
         Style::default()
             .fg(Color::Black)
-            .bg(theme.success)
+            .bg(theme.accent)
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::default().fg(theme.success)
+        Style::default().fg(theme.text).add_modifier(Modifier::BOLD)
     };
 
-    let save_btn = Paragraph::new(Line::from(messages.settings_btn_save()))
-        .alignment(Alignment::Center)
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .border_type(BorderType::Rounded)
-                .border_style(save_style),
-        );
+    let save_btn = Paragraph::new(Line::from(vec![Span::styled(
+        messages.settings_btn_save(),
+        save_style,
+    )]))
+    .alignment(Alignment::Center)
+    .block(
+        Block::default()
+            .borders(Borders::ALL)
+            .border_type(BorderType::Rounded)
+            .border_style(Style::default().fg(save_border)),
+    );
     frame.render_widget(save_btn, btn_chunks[0]);
 
-    let back_style = if state.focus == SettingsFocus::BackButton {
+    let is_back_focused = state.focus == SettingsFocus::BackButton;
+    let back_border = if is_back_focused {
+        theme.border_focused
+    } else {
+        theme.border
+    };
+    let back_style = if is_back_focused {
         Style::default()
             .fg(Color::Black)
             .bg(theme.text)
@@ -563,19 +759,22 @@ pub fn render(state: &SettingsState, messages: &Messages, theme: &Theme, frame: 
         Style::default().fg(theme.text)
     };
 
-    let back_btn = Paragraph::new(Line::from(messages.settings_btn_back()))
-        .alignment(Alignment::Center)
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .border_type(BorderType::Rounded)
-                .border_style(back_style),
-        );
+    let back_btn = Paragraph::new(Line::from(vec![Span::styled(
+        messages.settings_btn_back(),
+        back_style,
+    )]))
+    .alignment(Alignment::Center)
+    .block(
+        Block::default()
+            .borders(Borders::ALL)
+            .border_type(BorderType::Rounded)
+            .border_style(Style::default().fg(back_border)),
+    );
     frame.render_widget(back_btn, btn_chunks[1]);
 
-    // 7. Dedicated Footer
+    // 8. Dedicated Footer
     let footer_block = Block::default()
-        .title(" ⌨️ Shortcuts ")
+        .title(" ⌨️ Navigation ")
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(theme.border));
@@ -621,30 +820,30 @@ pub fn render(state: &SettingsState, messages: &Messages, theme: &Theme, frame: 
         ])
     };
 
-    let footer_p = Paragraph::new(footer_line)
+    let footer = Paragraph::new(footer_line)
         .alignment(Alignment::Center)
         .block(footer_block);
-    frame.render_widget(footer_p, chunks[6]);
+    frame.render_widget(footer, chunks[7]);
 
-    // 8. Floating Sub-Dialog (if active)
+    // Render Sub-dialog if open
     if let Some(dialog) = &state.editing_dialog {
-        render_sub_dialog(dialog, messages, theme, frame);
+        render_status_dialog(dialog, messages, theme, frame, area);
     }
 }
 
-fn render_sub_dialog(
+fn render_status_dialog(
     dialog: &StatusDialogState,
     messages: &Messages,
     theme: &Theme,
     frame: &mut Frame,
+    area: Rect,
 ) {
-    let area = frame.area();
-    let width = 50.min(area.width.saturating_sub(4));
-    let height = 9.min(area.height.saturating_sub(2));
+    let popup_width = 50.min(area.width.saturating_sub(4));
+    let popup_height = 9.min(area.height.saturating_sub(2));
 
-    let x = (area.width.saturating_sub(width)) / 2;
-    let y = (area.height.saturating_sub(height)) / 2;
-    let popup_area = Rect::new(x, y, width, height);
+    let x = (area.width.saturating_sub(popup_width)) / 2;
+    let y = (area.height.saturating_sub(popup_height)) / 2;
+    let popup_area = Rect::new(x, y, popup_width, popup_height);
 
     frame.render_widget(Clear, popup_area);
 
@@ -655,47 +854,60 @@ fn render_sub_dialog(
     };
 
     let block = Block::default()
-        .title(title)
+        .title(Line::from(vec![Span::styled(
+            title,
+            Style::default()
+                .fg(theme.accent)
+                .add_modifier(Modifier::BOLD),
+        )]))
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(theme.accent));
+
+    frame.render_widget(block, popup_area);
+
+    let inner_chunks = Layout::default()
+        .direction(Direction::Vertical)
+        .margin(1)
+        .constraints([
+            Constraint::Length(1), // Prompt
+            Constraint::Length(3), // Input field
+            Constraint::Length(1), // Error or Hint
+        ])
+        .split(popup_area);
+
+    let prompt = Paragraph::new(title).style(Style::default().fg(theme.text));
+    frame.render_widget(prompt, inner_chunks[0]);
+
+    let input_block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(theme.primary));
 
-    frame.render_widget(block, popup_area);
-
-    let inner = Layout::default()
-        .direction(Direction::Vertical)
-        .margin(1)
-        .constraints([Constraint::Length(3), Constraint::Length(1)])
-        .split(popup_area);
-
-    let input_block = Block::default()
-        .title(" Name ")
-        .borders(Borders::ALL)
-        .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(theme.border_focused));
-
-    let text = format!("{}▏", dialog.input);
-    let p = Paragraph::new(text)
-        .style(Style::default().fg(theme.text))
+    let input_p = Paragraph::new(format!("{}█", dialog.input))
+        .style(Style::default().fg(theme.text).add_modifier(Modifier::BOLD))
         .block(input_block);
-    frame.render_widget(p, inner[0]);
+    frame.render_widget(input_p, inner_chunks[1]);
 
-    if let Some(err) = &dialog.error_message {
-        let err_p = Paragraph::new(Line::from(Span::styled(
-            err,
-            Style::default()
-                .fg(theme.error)
-                .add_modifier(Modifier::BOLD),
-        )));
-        frame.render_widget(err_p, inner[1]);
+    let hint_line = if let Some(err) = &dialog.error_message {
+        Line::from(vec![
+            Span::styled(" ⚠️  ", Style::default().fg(theme.error)),
+            Span::styled(
+                err,
+                Style::default()
+                    .fg(theme.error)
+                    .add_modifier(Modifier::BOLD),
+            ),
+        ])
     } else {
-        let hint_p = Paragraph::new(Line::from(vec![
+        Line::from(vec![
             Span::styled("[Enter]", Style::default().fg(theme.primary)),
             Span::styled(" Confirm  ", Style::default().fg(theme.text_muted)),
             Span::styled("[Esc]", Style::default().fg(theme.primary)),
             Span::styled(" Cancel", Style::default().fg(theme.text_muted)),
-        ]))
-        .alignment(Alignment::Center);
-        frame.render_widget(hint_p, inner[1]);
-    }
+        ])
+    };
+
+    let hint_p = Paragraph::new(hint_line).alignment(Alignment::Center);
+    frame.render_widget(hint_p, inner_chunks[2]);
 }

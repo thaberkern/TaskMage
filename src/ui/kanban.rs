@@ -14,6 +14,7 @@ pub struct KanbanContext<'a> {
     pub document: &'a Document,
     pub statuses: &'a [String],
     pub completed_status: &'a str,
+    pub hide_completed: bool,
     pub selected_col: usize,
     pub selected_row: usize,
     pub tasks_file: Option<&'a Path>,
@@ -35,7 +36,14 @@ pub fn render_kanban_board(ctx: KanbanContext<'_>, frame: &mut Frame) {
         .split(area);
 
     // 1. Header with Tab Bar
-    render_header(ctx.tasks_file, ctx.messages, ctx.theme, frame, chunks[0]);
+    render_header(
+        ctx.tasks_file,
+        ctx.hide_completed,
+        ctx.messages,
+        ctx.theme,
+        frame,
+        chunks[0],
+    );
 
     // 2. Kanban Columns
     if ctx.statuses.is_empty() {
@@ -84,6 +92,7 @@ pub fn render_kanban_board(ctx: KanbanContext<'_>, frame: &mut Frame) {
 
 fn render_header(
     tasks_file: Option<&Path>,
+    hide_completed: bool,
     messages: &Messages,
     theme: &Theme,
     frame: &mut Frame,
@@ -98,7 +107,7 @@ fn render_header(
         ThemeMode::Light => (Color::White, theme.primary),
     };
 
-    let header_line = Line::from(vec![
+    let mut header_spans = vec![
         Span::styled(
             format!(" 🔮 TaskMage v{} ", env!("CARGO_PKG_VERSION")),
             Style::default()
@@ -119,7 +128,19 @@ fn render_header(
         ),
         Span::styled(" • ", Style::default().fg(theme.text_muted)),
         Span::styled(&file_display, Style::default().fg(theme.accent)),
-    ]);
+    ];
+
+    if hide_completed {
+        header_spans.push(Span::styled(" • ", Style::default().fg(theme.text_muted)));
+        header_spans.push(Span::styled(
+            " 👁️ Erledigte ausgeblendet [x] ",
+            Style::default()
+                .fg(theme.warning)
+                .add_modifier(Modifier::BOLD),
+        ));
+    }
+
+    let header_line = Line::from(header_spans);
 
     let header = Paragraph::new(header_line).block(
         Block::default()
@@ -152,6 +173,10 @@ fn render_columns(ctx: &KanbanContext<'_>, area: Rect, frame: &mut Frame) {
             .filter(|t| t.status.as_str().eq_ignore_ascii_case(status_name))
             .copied()
             .collect();
+
+        if ctx.hide_completed {
+            col_tasks.retain(|t| !t.completed);
+        }
 
         col_tasks.sort_by_key(|t| t.sort_key());
 

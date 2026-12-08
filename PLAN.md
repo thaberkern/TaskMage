@@ -103,7 +103,7 @@
 ### Phase 6: Final Verification, Polish & Release Readiness
 - [x] Run complete test suite and linters across the entire workspace (`cargo fmt`, `clippy`, `test`, `build --release`)
 - [x] Validate end-to-end user workflows
-- [x] Tag and release v0.5.0, v0.6.0, v0.7.0, and v0.7.1
+- [x] Tag and release v0.5.0, v0.6.0, v0.7.0, v0.7.1, and v0.8.0
 - [x] Prompt user for final Git commit
 
 ### Phase 7: Interactive Settings Area (Status & Configuration Management)
@@ -187,41 +187,41 @@
 - [x] Prompt user for Git commit approval for Phase 11
 
 ### Phase 12: "Hide Completed Tasks" Setting & Enhanced Task Deletion
-- [ ] Add `hide_completed: bool` setting to `Config` (`.taskmage.toml`, default: `false`)
-- [ ] Implement "Hide Completed Tasks" toggle in Settings UI (`src/ui/settings.rs`):
+- [x] Add `hide_completed: bool` setting to `Config` (`.taskmage.toml`, default: `false`)
+- [x] Implement "Hide Completed Tasks" toggle in Settings UI (`src/ui/settings.rs`):
   - Interactive setting toggle with status badge
   - Persistent storage in `.taskmage.toml`
-- [ ] Support quick toggle shortcut in Task List view (`x` or `h`) to quickly hide/show completed tasks
-- [ ] Filter task views based on `hide_completed`:
-  - In Task List: hide tasks where `completed == true` when setting is active
-  - In Kanban Board: hide completed cards or allow collapsing the completed column
-- [ ] Enhanced task deletion features:
+- [x] Support quick toggle shortcut in Task List and Kanban view (`x`) to quickly hide/show completed tasks
+- [x] Filter task views based on `hide_completed`:
+  - In Task List: hide tasks where `completed == true` when setting is active with indicator badge
+  - In Kanban Board: hide completed cards in columns when setting is active
+- [x] Enhanced task deletion features:
   - Support `Delete` key alongside `d` across views
-  - Bulk deletion / purge action for all completed tasks with confirmation modal
-- [ ] Add localized messages for new settings and deletion actions in `src/i18n/mod.rs` (DE / EN)
-- [ ] Add unit and integration tests in `tests/config_test.rs` and `tests/app_test.rs`
-- [ ] Update `README.md` and `ARCHITECTURE.md`
-- [ ] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
-- [ ] Prompt user for Git commit approval for Phase 12
+  - Bulk deletion / purge action for all completed tasks (`D` / Shift+D) with confirmation modal
+- [x] Add localized messages for new settings and deletion actions in `src/i18n/mod.rs` (DE / EN)
+- [x] Add unit and integration tests in `tests/config_test.rs` and `tests/app_test.rs`
+- [x] Update `README.md` and `ARCHITECTURE.md`
+- [x] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
+- [x] Prompt user for Git commit approval for Phase 12
 
 ### Phase 13: Curated Terminal Themes for Dark & Light Mode
-- [ ] Extend domain theme system in `src/ui/theme.rs`:
+- [x] Extend domain theme system in `src/ui/theme.rs`:
   - Define theme identifiers and color palettes for 10 curated themes (5 Dark, 5 Light):
     - Dark: `Dracula` (default), `CatppuccinMocha`, `NordDark`, `TokyoNight`, `GruvboxDark`
     - Light: `SolarizedLight` (default), `CatppuccinLatte`, `NordLight`, `TokyoNightDay`, `GruvboxLight`
   - Implement full color palettes for each theme (primary, accent, text, text_muted, borders, status, priority, tags)
   - Ensure backwards-compatible serde deserialization (legacy `"dark"` -> Dracula, `"light"` -> Solarized Light)
-- [ ] Update `Config` in `src/config/mod.rs`:
+- [x] Update `Config` in `src/config/mod.rs`:
   - Support configuring active theme choice for dark and light modes
   - Persist chosen theme configuration in `.taskmage.toml`
-- [ ] Extend Settings UI in `src/ui/settings.rs`:
+- [x] Extend Settings UI in `src/ui/settings.rs`:
   - Interactive theme selector pills for the active mode
   - Instant live preview when switching themes in settings
   - Navigation between available themes via arrows or number keys
-- [ ] Add localized theme names and descriptions in `src/i18n/mod.rs` (DE / EN)
-- [ ] Add unit and integration tests in `tests/config_test.rs` and `tests/app_test.rs`
-- [ ] Update `README.md` and `ARCHITECTURE.md` with theme showcase
-- [ ] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
-- [ ] Prompt user for Git commit approval for Phase 13
+- [x] Add localized theme names and descriptions in `src/i18n/mod.rs` (DE / EN)
+- [x] Add unit and integration tests in `tests/config_test.rs` and `tests/app_test.rs`
+- [x] Update `README.md` and `ARCHITECTURE.md` with theme showcase
+- [x] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
+- [x] Prompt user for Git commit approval for Phase 13
 
 

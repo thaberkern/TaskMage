@@ -12,18 +12,40 @@ pub enum ConfirmFocus {
     Cancel,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConfirmAction {
+    DeleteTask { task_id: String, task_title: String },
+    PurgeCompleted { count: usize },
+}
+
 #[derive(Debug, Clone)]
 pub struct ConfirmModalState {
     pub task_id: String,
     pub task_title: String,
+    pub action: ConfirmAction,
     pub focus: ConfirmFocus,
 }
 
 impl ConfirmModalState {
     pub fn new(task_id: impl Into<String>, task_title: impl Into<String>) -> Self {
+        let id = task_id.into();
+        let title = task_title.into();
         Self {
-            task_id: task_id.into(),
-            task_title: task_title.into(),
+            task_id: id.clone(),
+            task_title: title.clone(),
+            action: ConfirmAction::DeleteTask {
+                task_id: id,
+                task_title: title,
+            },
+            focus: ConfirmFocus::Cancel,
+        }
+    }
+
+    pub fn new_purge(count: usize) -> Self {
+        Self {
+            task_id: String::new(),
+            task_title: String::new(),
+            action: ConfirmAction::PurgeCompleted { count },
             focus: ConfirmFocus::Cancel,
         }
     }
@@ -44,7 +66,7 @@ pub fn render(
 ) {
     let area = frame.area();
 
-    let popup_width = 54.min(area.width.saturating_sub(4));
+    let popup_width = 56.min(area.width.saturating_sub(4));
     let popup_height = 10.min(area.height.saturating_sub(2));
 
     let x = (area.width.saturating_sub(popup_width)) / 2;
@@ -53,9 +75,42 @@ pub fn render(
 
     frame.render_widget(Clear, popup_area);
 
+    let (title, prompt_lines) = match &state.action {
+        ConfirmAction::DeleteTask { task_title, .. } => (
+            messages.confirm_del_title(),
+            vec![
+                Line::from(Span::styled(
+                    messages.confirm_del_prompt(),
+                    Style::default().fg(theme.text),
+                )),
+                Line::from(Span::styled(
+                    format!("»{}«", task_title),
+                    Style::default()
+                        .fg(theme.accent)
+                        .add_modifier(Modifier::BOLD),
+                )),
+            ],
+        ),
+        ConfirmAction::PurgeCompleted { count } => (
+            messages.confirm_purge_title(),
+            vec![
+                Line::from(Span::styled(
+                    messages.confirm_purge_prompt(),
+                    Style::default().fg(theme.text),
+                )),
+                Line::from(Span::styled(
+                    messages.confirm_purge_count(*count),
+                    Style::default()
+                        .fg(theme.error)
+                        .add_modifier(Modifier::BOLD),
+                )),
+            ],
+        ),
+    };
+
     let block = Block::default()
         .title(Line::from(vec![Span::styled(
-            messages.confirm_del_title(),
+            title,
             Style::default()
                 .fg(theme.error)
                 .add_modifier(Modifier::BOLD),
@@ -76,19 +131,7 @@ pub fn render(
         ])
         .split(popup_area);
 
-    let prompt = Paragraph::new(vec![
-        Line::from(Span::styled(
-            messages.confirm_del_prompt(),
-            Style::default().fg(theme.text),
-        )),
-        Line::from(Span::styled(
-            format!("»{}«", state.task_title),
-            Style::default()
-                .fg(theme.accent)
-                .add_modifier(Modifier::BOLD),
-        )),
-    ])
-    .alignment(Alignment::Center);
+    let prompt = Paragraph::new(prompt_lines).alignment(Alignment::Center);
     frame.render_widget(prompt, inner_chunks[0]);
 
     let btn_chunks = Layout::default()

@@ -254,9 +254,12 @@ fn test_app_settings_view_and_modify_statuses() {
     // 2. Toggle layout orientation to Vertical
     app.handle_key(key(KeyCode::Char('2'))).unwrap();
 
-    // 3. Tab to ThemeToggle and select Light (2)
+    // Tab to HideCompletedToggle
     app.handle_key(key(KeyCode::Tab)).unwrap();
-    app.handle_key(key(KeyCode::Char('2'))).unwrap();
+
+    // 3. Tab to ThemeToggle and select Light
+    app.handle_key(key(KeyCode::Tab)).unwrap();
+    app.handle_key(key(KeyCode::Char('m'))).unwrap();
 
     // 4. Tab to LanguageToggle and select English (3)
     app.handle_key(key(KeyCode::Tab)).unwrap();
@@ -477,4 +480,147 @@ fn test_actions_modify_exact_selected_task_even_without_ids() {
         app.document.sorted_tasks()[app.selected_task_index].id,
         t2_id
     );
+}
+
+#[test]
+fn test_hide_completed_quick_toggle_and_filtering() {
+    let dir = tempdir().unwrap();
+    let dir_path = dir.path().to_path_buf();
+
+    let file_path = dir_path.join("tasks.md");
+    fs::write(
+        &file_path,
+        "- [ ] Open 1 <!-- id: 1 -->\n- [ ] Open 2 <!-- id: 2 -->\n- [x] Done 1 <!-- id: 3 -->\n",
+    )
+    .unwrap();
+
+    let mut app = App::new(Some("tasks.md"), dir_path).unwrap();
+    assert_eq!(app.visible_tasks().len(), 3);
+    assert!(!app.config.hide_completed);
+
+    // 1. Press 'x' -> toggle hide completed tasks
+    app.handle_key(key(KeyCode::Char('x'))).unwrap();
+    assert!(app.config.hide_completed);
+    assert_eq!(app.visible_tasks().len(), 2);
+    assert_eq!(app.visible_tasks()[0].title, "Open 1");
+    assert_eq!(app.visible_tasks()[1].title, "Open 2");
+
+    // 2. Toggle 'Open 1' to completed with Space -> it should disappear from visible tasks
+    app.handle_key(key(KeyCode::Char(' '))).unwrap();
+    assert_eq!(app.visible_tasks().len(), 1);
+    assert_eq!(app.visible_tasks()[0].title, "Open 2");
+
+    // 3. Press 'x' again -> show all tasks again
+    app.handle_key(key(KeyCode::Char('x'))).unwrap();
+    assert!(!app.config.hide_completed);
+    assert_eq!(app.visible_tasks().len(), 3);
+}
+
+#[test]
+fn test_enhanced_deletion_delete_key_and_bulk_purge() {
+    let dir = tempdir().unwrap();
+    let dir_path = dir.path().to_path_buf();
+
+    let file_path = dir_path.join("tasks.md");
+    fs::write(
+        &file_path,
+        "- [ ] Keep 1 <!-- id: 1 -->\n- [ ] Delete me <!-- id: 2 -->\n- [x] Done 1 <!-- id: 3 -->\n- [x] Done 2 <!-- id: 4 -->\n",
+    )
+    .unwrap();
+
+    let mut app = App::new(Some("tasks.md"), dir_path).unwrap();
+    assert_eq!(app.document.tasks().len(), 4);
+
+    // 1. Move to "Delete me" and press Delete key
+    app.handle_key(key(KeyCode::Down)).unwrap();
+    assert_eq!(
+        app.visible_tasks()[app.selected_task_index].title,
+        "Delete me"
+    );
+
+    app.handle_key(key(KeyCode::Delete)).unwrap();
+    assert!(matches!(app.view, AppView::ConfirmDelete(_)));
+
+    // Confirm deletion: Tab to Confirm button, Enter
+    app.handle_key(key(KeyCode::Tab)).unwrap();
+    app.handle_key(key(KeyCode::Enter)).unwrap();
+
+    assert!(matches!(app.view, AppView::TaskList));
+    assert_eq!(app.document.tasks().len(), 3);
+    assert!(app.document.find_task("2").is_none());
+
+    // 2. Press 'D' (Shift+D) to trigger bulk purge of completed tasks
+    app.handle_key(key(KeyCode::Char('D'))).unwrap();
+    assert!(matches!(app.view, AppView::ConfirmDelete(_)));
+
+    // Confirm bulk purge: Tab to Confirm button, Enter
+    app.handle_key(key(KeyCode::Tab)).unwrap();
+    app.handle_key(key(KeyCode::Enter)).unwrap();
+
+    assert!(matches!(app.view, AppView::TaskList));
+    // Only "Keep 1" should remain
+    assert_eq!(app.document.tasks().len(), 1);
+    assert_eq!(app.document.tasks()[0].title, "Keep 1");
+    assert!(!app.document.tasks()[0].completed);
+
+    // 3. Pressing 'D' when no completed tasks exist shows notice without opening modal
+    app.handle_key(key(KeyCode::Char('D'))).unwrap();
+    assert!(matches!(app.view, AppView::TaskList));
+}
+
+#[test]
+fn test_curated_themes_and_settings_selection() {
+    use taskmage::ui::theme::{DarkTheme, LightTheme, ThemeMode};
+
+    // Verify all 5 Dark themes
+    assert_eq!(DarkTheme::ALL.len(), 5);
+    for dt in DarkTheme::ALL {
+        let t = dt.to_theme();
+        assert_eq!(t.mode, ThemeMode::Dark);
+        assert!(!t.name.is_empty());
+    }
+
+    // Verify all 5 Light themes
+    assert_eq!(LightTheme::ALL.len(), 5);
+    for lt in LightTheme::ALL {
+        let t = lt.to_theme();
+        assert_eq!(t.mode, ThemeMode::Light);
+        assert!(!t.name.is_empty());
+    }
+
+    let dir = tempdir().unwrap();
+    let dir_path = dir.path().to_path_buf();
+
+    let mut app = App::new(Some("tasks.md"), dir_path).unwrap();
+    assert_eq!(app.config.theme, ThemeMode::Dark);
+    assert_eq!(app.config.dark_theme, DarkTheme::Dracula);
+
+    // Open Settings
+    app.handle_key(key(KeyCode::Char('c'))).unwrap();
+    assert!(matches!(app.view, AppView::Settings(_)));
+
+    // Tab to Theme setting (Layout -> HideCompleted -> Theme)
+    app.handle_key(key(KeyCode::Tab)).unwrap();
+    app.handle_key(key(KeyCode::Tab)).unwrap();
+
+    // Select Catppuccin Mocha (number 2)
+    app.handle_key(key(KeyCode::Char('2'))).unwrap();
+    if let AppView::Settings(ref s) = app.view {
+        assert_eq!(s.dark_theme, DarkTheme::CatppuccinMocha);
+        assert_eq!(s.current_theme().name, "Catppuccin Mocha");
+    }
+
+    // Switch to Light mode ('m')
+    app.handle_key(key(KeyCode::Char('m'))).unwrap();
+    if let AppView::Settings(ref s) = app.view {
+        assert_eq!(s.theme, ThemeMode::Light);
+        assert_eq!(s.current_theme().mode, ThemeMode::Light);
+    }
+
+    // Select Nord Light (number 3 in light mode)
+    app.handle_key(key(KeyCode::Char('3'))).unwrap();
+    if let AppView::Settings(ref s) = app.view {
+        assert_eq!(s.light_theme, LightTheme::NordLight);
+        assert_eq!(s.current_theme().name, "Nord Light");
+    }
 }

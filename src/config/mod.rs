@@ -1,5 +1,5 @@
 use crate::i18n::{Language, LanguageChoice};
-use crate::ui::theme::ThemeMode;
+use crate::ui::theme::{DarkTheme, LightTheme, Theme, ThemeMode};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io;
@@ -102,6 +102,12 @@ pub struct Config {
     pub language: LanguageChoice,
     #[serde(default)]
     pub theme: ThemeMode,
+    #[serde(default)]
+    pub dark_theme: DarkTheme,
+    #[serde(default)]
+    pub light_theme: LightTheme,
+    #[serde(default)]
+    pub hide_completed: bool,
 }
 
 impl Default for Config {
@@ -114,6 +120,9 @@ impl Default for Config {
             layout: ListLayout::default(),
             language: LanguageChoice::default(),
             theme: ThemeMode::default(),
+            dark_theme: DarkTheme::default(),
+            light_theme: LightTheme::default(),
+            hide_completed: false,
         }
     }
 }
@@ -128,6 +137,9 @@ impl Config {
             layout: ListLayout::default(),
             language: LanguageChoice::default(),
             theme: ThemeMode::default(),
+            dark_theme: DarkTheme::default(),
+            light_theme: LightTheme::default(),
+            hide_completed: false,
         }
     }
 
@@ -150,6 +162,28 @@ impl Config {
     pub fn with_theme(mut self, theme: ThemeMode) -> Self {
         self.theme = theme;
         self
+    }
+
+    pub fn with_dark_theme(mut self, theme: DarkTheme) -> Self {
+        self.dark_theme = theme;
+        self
+    }
+
+    pub fn with_light_theme(mut self, theme: LightTheme) -> Self {
+        self.light_theme = theme;
+        self
+    }
+
+    pub fn with_hide_completed(mut self, hide: bool) -> Self {
+        self.hide_completed = hide;
+        self
+    }
+
+    pub fn active_theme(&self) -> Theme {
+        match self.theme {
+            ThemeMode::Dark => self.dark_theme.to_theme(),
+            ThemeMode::Light => self.light_theme.to_theme(),
+        }
     }
 
     /// Check if `.taskmage.toml` exists in the specified directory.

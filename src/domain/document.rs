@@ -112,6 +112,17 @@ impl Document {
         self.items.len() < initial_len
     }
 
+    /// Removes all completed tasks from the document.
+    /// Returns the count of removed tasks.
+    pub fn remove_completed_tasks(&mut self) -> usize {
+        let initial_len = self.tasks().len();
+        self.items.retain(|item| match item {
+            DocumentItem::TaskItem(task) => !task.completed,
+            _ => true,
+        });
+        initial_len.saturating_sub(self.tasks().len())
+    }
+
     /// Ensures all tasks in the document have a non-empty, unique ID.
     /// Returns true if any IDs were updated or generated.
     pub fn ensure_unique_ids(&mut self) -> bool {

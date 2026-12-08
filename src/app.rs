@@ -5,7 +5,7 @@ use crate::config::{
 use crate::domain::{Document, Task, TaskStatus};
 use crate::i18n::{LanguageChoice, Messages};
 use crate::storage::{parse, serialize};
-use crate::ui::confirm_modal::{self, ConfirmFocus, ConfirmModalState};
+use crate::ui::confirm_modal::{self, ConfirmAction, ConfirmFocus, ConfirmModalState};
 use crate::ui::kanban::render_kanban_board;
 use crate::ui::onboarding::{self, OnboardingFocus, OnboardingState};
 use crate::ui::settings::{self, SettingsFocus, SettingsState};
@@ -207,8 +207,17 @@ impl App {
         Ok(())
     }
 
+    pub fn visible_tasks(&self) -> Vec<&Task> {
+        let sorted = self.document.sorted_tasks();
+        if self.config.hide_completed {
+            sorted.into_iter().filter(|t| !t.completed).collect()
+        } else {
+            sorted
+        }
+    }
+
     fn handle_task_list_key(&mut self, key: KeyEvent) -> io::Result<()> {
-        let task_count = self.document.sorted_tasks().len();
+        let task_count = self.visible_tasks().len();
         if self.selected_task_index >= task_count && task_count > 0 {
             self.selected_task_index = task_count - 1;
         } else if task_count == 0 {
@@ -229,46 +238,73 @@ impl App {
                     self.selected_task_index += 1;
                 }
             }
+            KeyCode::Char('x') => {
+                self.config.hide_completed = !self.config.hide_completed;
+                self.config.save_to_dir(&self.working_dir)?;
+                let count = self.visible_tasks().len();
+                if self.selected_task_index >= count && count > 0 {
+                    self.selected_task_index = count - 1;
+                }
+                self.status_message = Some(
+                    self.messages()
+                        .msg_hide_completed_toggled(self.config.hide_completed)
+                        .to_string(),
+                );
+            }
+            KeyCode::Char('D') => {
+                let completed_count = self.document.tasks().iter().filter(|t| t.completed).count();
+                if completed_count == 0 {
+                    self.status_message =
+                        Some(self.messages().msg_no_completed_to_purge().to_string());
+                } else {
+                    self.view =
+                        AppView::ConfirmDelete(ConfirmModalState::new_purge(completed_count));
+                }
+            }
             KeyCode::Char('a') => {
                 let modal = TaskFormState::for_new_task(self.config.statuses.clone());
                 self.view = AppView::TaskModal(modal);
             }
             KeyCode::Char('e') => {
-                let tasks = self.document.sorted_tasks();
+                let tasks = self.visible_tasks();
                 if let Some(task) = tasks.get(self.selected_task_index) {
                     let modal = TaskFormState::for_edit_task(task, self.config.statuses.clone());
                     self.view = AppView::TaskModal(modal);
                 }
             }
-            KeyCode::Char('d') => {
-                let tasks = self.document.sorted_tasks();
+            KeyCode::Delete | KeyCode::Char('d') => {
+                let tasks = self.visible_tasks();
                 if let Some(task) = tasks.get(self.selected_task_index) {
                     let modal = ConfirmModalState::new(task.id.clone(), task.title.clone());
                     self.view = AppView::ConfirmDelete(modal);
                 }
             }
             KeyCode::Char(' ') => {
-                let tasks = self.document.sorted_tasks();
+                let tasks = self.visible_tasks();
                 if let Some(task) = tasks.get(self.selected_task_index) {
                     let task_id = task.id.clone();
                     self.document.toggle_task(&task_id);
                     self.save_document()?;
-                    let updated_tasks = self.document.sorted_tasks();
+                    let updated_tasks = self.visible_tasks();
                     if let Some(new_idx) = updated_tasks.iter().position(|t| t.id == task_id) {
                         self.selected_task_index = new_idx;
+                    } else if self.selected_task_index >= updated_tasks.len()
+                        && !updated_tasks.is_empty()
+                    {
+                        self.selected_task_index = updated_tasks.len() - 1;
                     }
                     self.status_message = Some(self.messages().msg_task_toggled().to_string());
                 }
             }
             KeyCode::Char('s') => {
-                let tasks = self.document.sorted_tasks();
+                let tasks = self.visible_tasks();
                 if let Some(task) = tasks.get(self.selected_task_index) {
                     let task_id = task.id.clone();
                     if let Some(task_mut) = self.document.find_task_mut(&task_id) {
                         task_mut.cycle_status(&self.config.statuses);
                         let new_status = task_mut.status.to_string();
                         self.save_document()?;
-                        let updated_tasks = self.document.sorted_tasks();
+                        let updated_tasks = self.visible_tasks();
                         if let Some(new_idx) = updated_tasks.iter().position(|t| t.id == task_id) {
                             self.selected_task_index = new_idx;
                         }
@@ -281,18 +317,21 @@ impl App {
             }
             KeyCode::Char('2') => {
                 self.active_tab = MainTab::Kanban;
-                let tasks = self.document.sorted_tasks();
-                if let Some(task) = tasks.get(self.selected_task_index) {
+                let target = self
+                    .visible_tasks()
+                    .get(self.selected_task_index)
+                    .map(|t| (t.id.clone(), t.status.as_str().to_string()));
+                if let Some((task_id, status_str)) = target {
                     let col = self
                         .config
                         .statuses
                         .iter()
-                        .position(|s| s.eq_ignore_ascii_case(task.status.as_str()))
+                        .position(|s| s.eq_ignore_ascii_case(&status_str))
                         .unwrap_or(0);
                     self.kanban_col_index = col;
                     let col_tasks = self.get_kanban_tasks(col);
                     self.kanban_row_index =
-                        col_tasks.iter().position(|t| t.id == task.id).unwrap_or(0);
+                        col_tasks.iter().position(|t| t.id == task_id).unwrap_or(0);
                 } else {
                     self.kanban_row_index = 0;
                 }
@@ -301,7 +340,10 @@ impl App {
                 let settings = SettingsState::new(
                     self.config.layout,
                     self.config.theme,
+                    self.config.dark_theme,
+                    self.config.light_theme,
                     self.config.language,
+                    self.config.hide_completed,
                     self.config.statuses.clone(),
                     self.config.completed_status.clone(),
                 );
@@ -446,9 +488,11 @@ impl App {
         self.save_document()?;
 
         // Track the created or edited task in List view
-        let sorted = self.document.sorted_tasks();
+        let sorted = self.visible_tasks();
         if let Some(pos) = sorted.iter().position(|t| t.id == task_id) {
             self.selected_task_index = pos;
+        } else if self.selected_task_index >= sorted.len() && !sorted.is_empty() {
+            self.selected_task_index = sorted.len() - 1;
         }
 
         // Track in Kanban view
@@ -477,9 +521,22 @@ impl App {
             }
             KeyCode::Enter | KeyCode::Char(' ') => match state.focus {
                 ConfirmFocus::Confirm => {
-                    let task_id = state.task_id.clone();
-                    self.document.remove_task(&task_id);
-                    let task_count = self.document.sorted_tasks().len();
+                    match &state.action {
+                        ConfirmAction::DeleteTask { task_id, .. } => {
+                            self.document.remove_task(task_id);
+                            self.save_document()?;
+                            self.status_message =
+                                Some(self.messages().msg_task_deleted().to_string());
+                        }
+                        ConfirmAction::PurgeCompleted { .. } => {
+                            let purged = self.document.remove_completed_tasks();
+                            self.save_document()?;
+                            self.status_message =
+                                Some(self.messages().msg_completed_purged(purged));
+                        }
+                    }
+
+                    let task_count = self.visible_tasks().len();
                     if self.selected_task_index >= task_count && task_count > 0 {
                         self.selected_task_index = task_count - 1;
                     } else if task_count == 0 {
@@ -493,8 +550,6 @@ impl App {
                         self.kanban_row_index = 0;
                     }
 
-                    self.save_document()?;
-                    self.status_message = Some(self.messages().msg_task_deleted().to_string());
                     self.view = AppView::TaskList;
                 }
                 ConfirmFocus::Cancel => {
@@ -547,7 +602,8 @@ impl App {
             }
             KeyCode::Tab => {
                 state.focus = match state.focus {
-                    SettingsFocus::LayoutToggle => SettingsFocus::ThemeToggle,
+                    SettingsFocus::LayoutToggle => SettingsFocus::HideCompletedToggle,
+                    SettingsFocus::HideCompletedToggle => SettingsFocus::ThemeToggle,
                     SettingsFocus::ThemeToggle => SettingsFocus::LanguageToggle,
                     SettingsFocus::LanguageToggle => SettingsFocus::StatusList,
                     SettingsFocus::StatusList => SettingsFocus::SaveButton,
@@ -558,7 +614,8 @@ impl App {
             KeyCode::BackTab => {
                 state.focus = match state.focus {
                     SettingsFocus::LayoutToggle => SettingsFocus::BackButton,
-                    SettingsFocus::ThemeToggle => SettingsFocus::LayoutToggle,
+                    SettingsFocus::HideCompletedToggle => SettingsFocus::LayoutToggle,
+                    SettingsFocus::ThemeToggle => SettingsFocus::HideCompletedToggle,
                     SettingsFocus::LanguageToggle => SettingsFocus::ThemeToggle,
                     SettingsFocus::StatusList => SettingsFocus::LanguageToggle,
                     SettingsFocus::SaveButton => SettingsFocus::StatusList,
@@ -567,7 +624,8 @@ impl App {
             }
             KeyCode::Left | KeyCode::Right => match state.focus {
                 SettingsFocus::LayoutToggle => state.toggle_layout(),
-                SettingsFocus::ThemeToggle => state.toggle_theme(),
+                SettingsFocus::HideCompletedToggle => state.toggle_hide_completed(),
+                SettingsFocus::ThemeToggle => state.cycle_theme_variant(key.code == KeyCode::Right),
                 SettingsFocus::LanguageToggle => state.cycle_language(),
                 _ => {}
             },
@@ -576,9 +634,12 @@ impl App {
                     state.layout = ListLayout::Horizontal;
                     state.status_message = Some("Layout: Horizontal".to_string());
                 }
+                SettingsFocus::HideCompletedToggle => {
+                    state.hide_completed = false;
+                    state.status_message = Some("Erledigte Aufgaben: Angezeigt".to_string());
+                }
                 SettingsFocus::ThemeToggle => {
-                    state.theme = crate::ui::theme::ThemeMode::Dark;
-                    state.status_message = Some("Theme: Dark".to_string());
+                    state.set_theme_variant_index(0);
                 }
                 SettingsFocus::LanguageToggle => {
                     state.language = LanguageChoice::Auto;
@@ -591,9 +652,12 @@ impl App {
                     state.layout = ListLayout::Vertical;
                     state.status_message = Some("Layout: Vertical".to_string());
                 }
+                SettingsFocus::HideCompletedToggle => {
+                    state.hide_completed = true;
+                    state.status_message = Some("Erledigte Aufgaben: Ausgeblendet".to_string());
+                }
                 SettingsFocus::ThemeToggle => {
-                    state.theme = crate::ui::theme::ThemeMode::Light;
-                    state.status_message = Some("Theme: Light".to_string());
+                    state.set_theme_variant_index(1);
                 }
                 SettingsFocus::LanguageToggle => {
                     state.language = LanguageChoice::De;
@@ -601,10 +665,29 @@ impl App {
                 }
                 _ => {}
             },
-            KeyCode::Char('3') => {
-                if state.focus == SettingsFocus::LanguageToggle {
+            KeyCode::Char('3') => match state.focus {
+                SettingsFocus::ThemeToggle => {
+                    state.set_theme_variant_index(2);
+                }
+                SettingsFocus::LanguageToggle => {
                     state.language = LanguageChoice::En;
                     state.status_message = Some("Language: English".to_string());
+                }
+                _ => {}
+            },
+            KeyCode::Char('4') => {
+                if state.focus == SettingsFocus::ThemeToggle {
+                    state.set_theme_variant_index(3);
+                }
+            }
+            KeyCode::Char('5') => {
+                if state.focus == SettingsFocus::ThemeToggle {
+                    state.set_theme_variant_index(4);
+                }
+            }
+            KeyCode::Char('m') => {
+                if state.focus == SettingsFocus::ThemeToggle {
+                    state.toggle_theme_mode();
                 }
             }
             KeyCode::Up | KeyCode::Char('k') => {
@@ -652,8 +735,11 @@ impl App {
                 SettingsFocus::LayoutToggle => {
                     state.toggle_layout();
                 }
+                SettingsFocus::HideCompletedToggle => {
+                    state.toggle_hide_completed();
+                }
                 SettingsFocus::ThemeToggle => {
-                    state.toggle_theme();
+                    state.toggle_theme_mode();
                 }
                 SettingsFocus::LanguageToggle => {
                     state.cycle_language();
@@ -672,8 +758,11 @@ impl App {
                 SettingsFocus::LayoutToggle => {
                     state.toggle_layout();
                 }
+                SettingsFocus::HideCompletedToggle => {
+                    state.toggle_hide_completed();
+                }
                 SettingsFocus::ThemeToggle => {
-                    state.toggle_theme();
+                    state.toggle_theme_mode();
                 }
                 SettingsFocus::LanguageToggle => {
                     state.cycle_language();
@@ -695,20 +784,27 @@ impl App {
     }
 
     fn save_settings(&mut self) -> io::Result<()> {
-        let (layout, theme, language, statuses, completed) = match &self.view {
-            AppView::Settings(s) => (
-                s.layout,
-                s.theme,
-                s.language,
-                s.statuses.clone(),
-                s.completed_status.clone(),
-            ),
-            _ => return Ok(()),
-        };
+        let (layout, theme, dark_theme, light_theme, language, hide_completed, statuses, completed) =
+            match &self.view {
+                AppView::Settings(s) => (
+                    s.layout,
+                    s.theme,
+                    s.dark_theme,
+                    s.light_theme,
+                    s.language,
+                    s.hide_completed,
+                    s.statuses.clone(),
+                    s.completed_status.clone(),
+                ),
+                _ => return Ok(()),
+            };
 
         self.config.layout = layout;
         self.config.theme = theme;
+        self.config.dark_theme = dark_theme;
+        self.config.light_theme = light_theme;
         self.config.language = language;
+        self.config.hide_completed = hide_completed;
         self.config.statuses = statuses;
         self.config.completed_status = completed;
         self.config.save_to_dir(&self.working_dir)?;
@@ -730,6 +826,10 @@ impl App {
             .into_iter()
             .filter(|t| t.status.as_str().eq_ignore_ascii_case(status_name))
             .collect();
+
+        if self.config.hide_completed {
+            tasks.retain(|t| !t.completed);
+        }
 
         tasks.sort_by_key(|t| t.sort_key());
         tasks
@@ -753,10 +853,13 @@ impl App {
             }
             KeyCode::Char('1') => {
                 self.active_tab = MainTab::List;
-                let tasks = self.get_kanban_tasks(self.kanban_col_index);
-                if let Some(task) = tasks.get(self.kanban_row_index) {
-                    let sorted = self.document.sorted_tasks();
-                    if let Some(pos) = sorted.iter().position(|t| t.id == task.id) {
+                let target_id = self
+                    .get_kanban_tasks(self.kanban_col_index)
+                    .get(self.kanban_row_index)
+                    .map(|t| t.id.clone());
+                if let Some(id) = target_id {
+                    let sorted = self.visible_tasks();
+                    if let Some(pos) = sorted.iter().position(|t| t.id == id) {
                         self.selected_task_index = pos;
                     }
                 }
@@ -764,11 +867,37 @@ impl App {
             KeyCode::Char('2') => {
                 self.active_tab = MainTab::Kanban;
             }
+            KeyCode::Char('x') => {
+                self.config.hide_completed = !self.config.hide_completed;
+                self.config.save_to_dir(&self.working_dir)?;
+                let count = self.get_kanban_tasks(self.kanban_col_index).len();
+                if self.kanban_row_index >= count && count > 0 {
+                    self.kanban_row_index = count - 1;
+                }
+                self.status_message = Some(
+                    self.messages()
+                        .msg_hide_completed_toggled(self.config.hide_completed)
+                        .to_string(),
+                );
+            }
+            KeyCode::Char('D') => {
+                let completed_count = self.document.tasks().iter().filter(|t| t.completed).count();
+                if completed_count == 0 {
+                    self.status_message =
+                        Some(self.messages().msg_no_completed_to_purge().to_string());
+                } else {
+                    self.view =
+                        AppView::ConfirmDelete(ConfirmModalState::new_purge(completed_count));
+                }
+            }
             KeyCode::Char('c') | KeyCode::Char('o') => {
                 let settings = SettingsState::new(
                     self.config.layout,
                     self.config.theme,
+                    self.config.dark_theme,
+                    self.config.light_theme,
                     self.config.language,
+                    self.config.hide_completed,
                     self.config.statuses.clone(),
                     self.config.completed_status.clone(),
                 );
@@ -821,7 +950,7 @@ impl App {
                     self.view = AppView::TaskModal(modal);
                 }
             }
-            KeyCode::Char('d') => {
+            KeyCode::Delete | KeyCode::Char('d') => {
                 let tasks = self.get_kanban_tasks(self.kanban_col_index);
                 if let Some(task) = tasks.get(self.kanban_row_index) {
                     let modal = ConfirmModalState::new(task.id.clone(), task.title.clone());
@@ -837,6 +966,10 @@ impl App {
                     let updated_tasks = self.get_kanban_tasks(self.kanban_col_index);
                     if let Some(pos) = updated_tasks.iter().position(|t| t.id == task_id) {
                         self.kanban_row_index = pos;
+                    } else if self.kanban_row_index >= updated_tasks.len()
+                        && !updated_tasks.is_empty()
+                    {
+                        self.kanban_row_index = updated_tasks.len() - 1;
                     }
                     self.status_message = Some(self.messages().msg_task_toggled().to_string());
                 }
@@ -899,7 +1032,7 @@ impl App {
 
     pub fn render(&self, frame: &mut Frame) {
         let messages = self.messages();
-        let theme = self.config.theme.theme();
+        let theme = self.config.active_theme();
 
         // Base view: TaskList, Onboarding or Settings
         match &self.view {
@@ -908,7 +1041,8 @@ impl App {
                 return;
             }
             AppView::Settings(state) => {
-                settings::render(state, &messages, &theme, frame);
+                let live_theme = state.current_theme();
+                settings::render(state, &messages, &live_theme, frame);
                 return;
             }
             AppView::TaskList | AppView::TaskModal(_) | AppView::ConfirmDelete(_) => {
@@ -919,6 +1053,7 @@ impl App {
                                 document: &self.document,
                                 selected_index: self.selected_task_index,
                                 layout_mode: self.config.layout,
+                                hide_completed: self.config.hide_completed,
                                 tasks_file: self.tasks_file.as_deref(),
                                 status_message: self.status_message.as_deref(),
                                 messages: &messages,
@@ -933,6 +1068,7 @@ impl App {
                                 document: &self.document,
                                 statuses: &self.config.statuses,
                                 completed_status: &self.config.completed_status,
+                                hide_completed: self.config.hide_completed,
                                 selected_col: self.kanban_col_index,
                                 selected_row: self.kanban_row_index,
                                 tasks_file: self.tasks_file.as_deref(),

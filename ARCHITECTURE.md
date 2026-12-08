@@ -83,7 +83,7 @@ The codebase follows a modular clean-architecture design:
 
 ### ADR-005: Interactive UI Components, Tabs & Navigation
 - **Decision**: Provide modern, visually appealing TUI elements:
-  - **Version in Title**: Header bars consistently display the application version (e.g. `🔮 TaskMage v0.7.1`).
+  - **Version in Title**: Header bars consistently display the application version (e.g. `🔮 TaskMage v0.8.0`).
   - **Tab Navigation**: Header contains tabs `[ 1: Liste ]` and `[ 2: Kanban ]` directly switchable via keys `1` and `2`.
   - **Main View Layout (Tab 1: List)**:
     - Configurable layout orientation: **Horizontal (side-by-side, 60/40)** or **Vertical (stacked)**.
@@ -136,4 +136,19 @@ The codebase follows a modular clean-architecture design:
   2. **Priority**: High (`!high`) > Medium (`!medium`) > Low (`!low`) > None.
   3. **Due Date (`@due(YYYY-MM-DD)`)**: Within the same priority level, tasks with an earlier due date appear first. Tasks without a due date follow at the end of their priority group.
 - **Syntax**: Persisted in Markdown via inline `@due(YYYY-MM-DD)` attribute.
-- **Status**: Accepted (Planned).
+- **Status**: Accepted.
+
+### ADR-008: Hide Completed Tasks Filter & Bulk Deletion
+- **Decision**: Allow filtering out completed tasks and provide bulk purge functionality:
+  - **Setting**: `hide_completed: bool` in `.taskmage.toml` (default: `false`), controllable via Settings (`[c]`) and quick shortcut (`[x]`).
+  - **Views**: When active, filters out completed tasks in Task List and Kanban columns with a visual indicator badge (`[👁️ Filter aktiv]`).
+  - **Deletion**: Support standard `Delete` key alongside `[d]`, plus `[D]` (Shift+D) to bulk purge all completed tasks with an explicit confirmation dialog.
+- **Status**: Accepted.
+
+### ADR-009: Curated Terminal Themes for Dark & Light Mode
+- **Decision**: Provide 10 popular, distinct terminal color palettes (5 Dark, 5 Light) with live preview in Settings:
+  - **Dark Themes**: `Dracula` (default), `Catppuccin Mocha`, `Nord`, `Tokyo Night`, `Gruvbox Dark`.
+  - **Light Themes**: `Solarized Light` (default), `Catppuccin Latte`, `Nord Light`, `Tokyo Night Day`, `Gruvbox Light`.
+  - **Settings & Persistence**: Configured in `.taskmage.toml` (`dark_theme`, `light_theme`, `theme = "dark"|"light"`).
+  - **Live Preview**: Settings view renders immediately using the currently selected theme.
+- **Status**: Accepted.

@@ -229,10 +229,10 @@ impl Messages {
     pub fn footer_shortcuts_list(&self) -> &'static str {
         match self.lang {
             Language::De => {
-                "[a] Neu  [e] Edit  [d] Löschen  [Space] Abhaken  [s] Status  [c] Settings  [↑/↓] Navigieren  [q] Beenden"
+                "[a] Neu  [e] Edit  [d/Entf] Löschen  [D] Erledigte löschen  [x] Filter  [Space] Abhaken  [s] Status  [c] Settings  [q] Beenden"
             }
             Language::En => {
-                "[a] Add  [e] Edit  [d] Delete  [Space] Check  [s] Status  [c] Settings  [↑/↓] Navigate  [q] Quit"
+                "[a] Add  [e] Edit  [d/Del] Delete  [D] Purge done  [x] Filter  [Space] Check  [s] Status  [c] Settings  [q] Quit"
             }
         }
     }
@@ -240,10 +240,10 @@ impl Messages {
     pub fn footer_shortcuts_kanban(&self) -> &'static str {
         match self.lang {
             Language::De => {
-                "[1: Liste] [2: Kanban] | [←/→] Spalte  [↑/↓] Karte  [H/L] Verschieben  [a] Neu  [e] Edit  [d] Del  [c] Settings"
+                "[1: Liste] [2: Kanban] | [←/→] Spalte  [↑/↓] Karte  [H/L] Verschieben  [x] Filter  [D] Erledigte löschen  [c] Settings"
             }
             Language::En => {
-                "[1: List] [2: Kanban] | [←/→] Column  [↑/↓] Card  [H/L] Shift  [a] Add  [e] Edit  [d] Del  [c] Settings"
+                "[1: List] [2: Kanban] | [←/→] Column  [↑/↓] Card  [H/L] Shift  [x] Filter  [D] Purge done  [c] Settings"
             }
         }
     }
@@ -323,6 +323,41 @@ impl Messages {
         match self.lang {
             Language::De => " [ 2: Hell (Light) ] ",
             Language::En => " [ 2: Light Mode ] ",
+        }
+    }
+
+    pub fn settings_theme_variant_label(&self) -> &'static str {
+        match self.lang {
+            Language::De => " Farbpalette:                       ",
+            Language::En => " Color Palette:                     ",
+        }
+    }
+
+    pub fn settings_hide_completed_title(&self) -> &'static str {
+        match self.lang {
+            Language::De => " 👁️ Erledigte Aufgaben ",
+            Language::En => " 👁️ Completed Tasks Visibility ",
+        }
+    }
+
+    pub fn settings_hide_completed_label(&self) -> &'static str {
+        match self.lang {
+            Language::De => " Filterung:                         ",
+            Language::En => " Visibility Filter:                 ",
+        }
+    }
+
+    pub fn settings_hide_completed_show(&self) -> &'static str {
+        match self.lang {
+            Language::De => " [ 1: Alle anzeigen (Show All) ] ",
+            Language::En => " [ 1: Show All ] ",
+        }
+    }
+
+    pub fn settings_hide_completed_hide(&self) -> &'static str {
+        match self.lang {
+            Language::De => " [ 2: Erledigte ausblenden (Hide Done) ] ",
+            Language::En => " [ 2: Hide Completed ] ",
         }
     }
 
@@ -517,6 +552,27 @@ impl Messages {
         }
     }
 
+    pub fn confirm_purge_title(&self) -> &'static str {
+        match self.lang {
+            Language::De => " 🗑️ Erledigte Aufgaben löschen ",
+            Language::En => " 🗑️ Purge Completed Tasks ",
+        }
+    }
+
+    pub fn confirm_purge_prompt(&self) -> &'static str {
+        match self.lang {
+            Language::De => "Möchtest du alle erledigten Aufgaben wirklich unwiderruflich löschen?",
+            Language::En => "Do you really want to permanently delete all completed tasks?",
+        }
+    }
+
+    pub fn confirm_purge_count(&self, count: usize) -> String {
+        match self.lang {
+            Language::De => format!("Insgesamt {count} erledigte Aufgabe(n) werden gelöscht"),
+            Language::En => format!("Total of {count} completed task(s) will be deleted"),
+        }
+    }
+
     // Notifications
     pub fn msg_loaded(&self) -> &'static str {
         match self.lang {
@@ -578,6 +634,29 @@ impl Messages {
         match self.lang {
             Language::De => "Einstellungen gespeichert.",
             Language::En => "Settings saved.",
+        }
+    }
+
+    pub fn msg_completed_purged(&self, count: usize) -> String {
+        match self.lang {
+            Language::De => format!("{count} erledigte Aufgabe(n) gelöscht."),
+            Language::En => format!("{count} completed task(s) purged."),
+        }
+    }
+
+    pub fn msg_no_completed_to_purge(&self) -> &'static str {
+        match self.lang {
+            Language::De => "Keine erledigten Aufgaben zum Löschen vorhanden.",
+            Language::En => "No completed tasks to purge.",
+        }
+    }
+
+    pub fn msg_hide_completed_toggled(&self, hidden: bool) -> &'static str {
+        match (self.lang, hidden) {
+            (Language::De, true) => "Erledigte Aufgaben ausgeblendet.",
+            (Language::De, false) => "Alle Aufgaben werden angezeigt.",
+            (Language::En, true) => "Completed tasks hidden.",
+            (Language::En, false) => "All tasks shown.",
         }
     }
 }

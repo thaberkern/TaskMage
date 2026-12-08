@@ -1,6 +1,6 @@
 [package]
 name = "taskmage"
-version = "0.7.1"
+version = "0.8.0"
 edition = "2024"
 description = "Modern terminal task and todo manager with Markdown file persistence"
 repository = "https://github.com/thaberkern/TaskMage"
