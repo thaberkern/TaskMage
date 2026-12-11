@@ -278,5 +278,5 @@
 - [x] Write integration tests in `tests/web_test.rs`
 - [x] Update documentation (`README.md`, `ARCHITECTURE.md` ADR-012)
 - [x] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
-- [ ] Prompt user for Git commit approval for Phase 16
+- [x] Prompt user for Git commit approval for Phase 16
 
