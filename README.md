@@ -31,7 +31,7 @@
 ### Terminal User Interface Preview
 
 ```text
-┌─ 🔮 TaskMage v0.9.1 • [ 1: Liste ] [ 2: Kanban ] • TASKS.md ───────────────────────┐
+┌─ 🔮 TaskMage v1.0.0 • [ 1: Liste ] [ 2: Kanban ] • TASKS.md ───────────────────────┐
 │ Aufgaben (3)                            │ Details                               │
 │▶ [ ] Build feature @status("In Umse...  │ Title:     Build feature              │
 │      #backend !high <!-- id: t-1 -->    │ Status:    [ ] In Umsetzung           │
