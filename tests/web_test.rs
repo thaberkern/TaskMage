@@ -59,7 +59,8 @@ fn test_web_server_startup_and_static_html() {
     assert_eq!(status, 200);
     assert!(headers.get("content-type").unwrap().contains("text/html"));
     assert!(body.contains("TaskMage Web UI"));
-    assert!(body.contains("🪄 TaskMage"));
+    assert!(body.contains("TaskMage"));
+    assert!(body.contains("icon-wand"));
 
     // 2. GET /index.html also serves HTML
     let (status2, _, body2) = http_request(handle.port(), "GET", "/index.html", None);

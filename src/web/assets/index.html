@@ -197,6 +197,32 @@
       color: #1e1f29;
     }
 
+    /* Duotone Icons */
+    .icon {
+      width: 16px;
+      height: 16px;
+      display: inline-block;
+      vertical-align: -2px;
+      flex-shrink: 0;
+    }
+    .icon-lg {
+      width: 20px;
+      height: 20px;
+      vertical-align: -3px;
+    }
+    .icon-sm {
+      width: 13px;
+      height: 13px;
+      vertical-align: -1px;
+    }
+    .icon .secondary {
+      opacity: 0.35;
+      fill: currentColor;
+    }
+    .icon .primary {
+      fill: currentColor;
+    }
+
     main {
       flex: 1;
       overflow: hidden;
@@ -612,10 +638,84 @@
   </style>
 </head>
 <body>
+  <!-- Duotone SVG Symbols -->
+  <svg style="display: none;">
+    <defs>
+      <symbol id="icon-wand" viewBox="0 0 24 24">
+        <path class="secondary" d="M19 1l2 2-2 2-2-2zM4 2l1.5 1.5L4 5 2.5 3.5zM20 9l1.5 1.5L20 12l-1.5-1.5zM2 11l1 1-1 1-1-1z" opacity="0.4" fill="currentColor"/>
+        <path class="primary" d="M14.5 9.5l-10 10c-.4.4-.4 1 0 1.4.4.4 1 .4 1.4 0l10-10-1.4-1.4zM16 8l1.5-1.5 1.4 1.4L17.4 9.4 16 8z" fill="currentColor"/>
+      </symbol>
+      <symbol id="icon-kanban" viewBox="0 0 24 24">
+        <rect class="secondary" x="2" y="3" width="5.5" height="18" rx="1.5" opacity="0.25" fill="currentColor"/>
+        <rect class="secondary" x="9.25" y="3" width="5.5" height="18" rx="1.5" opacity="0.25" fill="currentColor"/>
+        <rect class="secondary" x="16.5" y="3" width="5.5" height="18" rx="1.5" opacity="0.25" fill="currentColor"/>
+        <rect class="primary" x="3.25" y="5" width="3" height="4" rx="0.75" fill="currentColor"/>
+        <rect class="primary" x="3.25" y="10.5" width="3" height="5.5" rx="0.75" fill="currentColor"/>
+        <rect class="primary" x="10.5" y="5" width="3" height="7.5" rx="0.75" fill="currentColor"/>
+        <rect class="primary" x="17.75" y="5" width="3" height="4.5" rx="0.75" fill="currentColor"/>
+      </symbol>
+      <symbol id="icon-list" viewBox="0 0 24 24">
+        <rect class="secondary" x="2" y="4" width="4" height="4" rx="1" opacity="0.3" fill="currentColor"/>
+        <rect class="secondary" x="2" y="10" width="4" height="4" rx="1" opacity="0.3" fill="currentColor"/>
+        <rect class="secondary" x="2" y="16" width="4" height="4" rx="1" opacity="0.3" fill="currentColor"/>
+        <rect class="primary" x="8" y="5" width="14" height="2" rx="1" fill="currentColor"/>
+        <rect class="primary" x="8" y="11" width="11" height="2" rx="1" fill="currentColor"/>
+        <rect class="primary" x="8" y="17" width="13" height="2" rx="1" fill="currentColor"/>
+      </symbol>
+      <symbol id="icon-eye" viewBox="0 0 24 24">
+        <path class="secondary" d="M12 5C7 5 2.73 8.11 1 12.5 2.73 16.89 7 20 12 20s9.27-3.11 11-7.5C21.27 8.11 17 5 12 5z" opacity="0.25" fill="currentColor"/>
+        <circle class="primary" cx="12" cy="12.5" r="3.2" fill="currentColor"/>
+        <path class="primary" d="M12 7c-3.04 0-5.5 2.46-5.5 5.5S8.96 18 12 18s5.5-2.46 5.5-5.5S15.04 7 12 7zm0 9c-1.93 0-3.5-1.57-3.5-3.5S10.07 9 12 9s3.5 1.57 3.5 3.5S13.93 16 12 16z" fill="currentColor"/>
+      </symbol>
+      <symbol id="icon-eye-slash" viewBox="0 0 24 24">
+        <path class="secondary" d="M12 7c2.4 0 4.4 1.5 5.1 3.6l2.3-2.3C17.5 6.4 14.9 5 12 5c-4.2 0-7.8 2.3-9.7 5.8l2.2 2.2C5.1 9.8 8.2 7 12 7z" opacity="0.25" fill="currentColor"/>
+        <circle class="secondary" cx="12" cy="12.5" r="3" opacity="0.3" fill="currentColor"/>
+        <path class="primary" d="M3.27 3L2 4.27l3.6 3.6C3.2 9.2 1.8 10.7 1 12.5c1.73 4.39 6 7.5 11 7.5 2.4 0 4.6-.7 6.4-1.8l2.3 2.3 1.3-1.27L3.27 3zM12 18c-3.3 0-6.1-1.9-7.5-4.7 1-1.9 2.7-3.3 4.8-3.9l1.8 1.8c-.1.3-.1.5-.1.8 0 1.9 1.6 3.5 3.5 3.5.3 0 .5 0 .8-.1l1.8 1.8c-1.5.5-3.1.8-4.8.8z" fill="currentColor"/>
+      </symbol>
+      <symbol id="icon-plus" viewBox="0 0 24 24">
+        <circle class="secondary" cx="12" cy="12" r="9" opacity="0.25" fill="currentColor"/>
+        <path class="primary" d="M11 7h2v4h4v2h-4v4h-2v-4H7v-2h4V7z" fill="currentColor"/>
+      </symbol>
+      <symbol id="icon-trash" viewBox="0 0 24 24">
+        <path class="secondary" d="M6 7l1.2 13.2c.08.9.83 1.8 1.8 1.8h6c.97 0 1.72-.9 1.8-1.8L18 7H6z" opacity="0.25" fill="currentColor"/>
+        <path class="primary" d="M15.5 4l-.7-1.5c-.2-.4-.6-.5-1-.5h-3.6c-.4 0-.8.2-1 .5L8.5 4H4v2h16V4h-4.5zM9 9h2v10H9V9zm4 0h2v10h-2V9z" fill="currentColor"/>
+      </symbol>
+      <symbol id="icon-theme" viewBox="0 0 24 24">
+        <circle class="secondary" cx="12" cy="12" r="8.5" opacity="0.25" fill="currentColor"/>
+        <path class="primary" d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5c0-.43-.04-.85-.1-1.26a5.5 5.5 0 0 1-4.4 2.26A5.5 5.5 0 0 1 10.5 7.5c0-1.78.85-3.37 2.16-4.38A8.4 8.4 0 0 0 12 3.5z" fill="currentColor"/>
+      </symbol>
+      <symbol id="icon-edit" viewBox="0 0 24 24">
+        <path class="secondary" d="M4 5a1 1 0 0 1 1-1h9l6 6v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5z" opacity="0.25" fill="currentColor"/>
+        <path class="primary" d="M18.7 2.3a1 1 0 0 0-1.4 0l-9.8 9.8-.5 3.1 3.1-.5 9.8-9.8a1 1 0 0 0 0-1.4l-1.2-1.2z" fill="currentColor"/>
+      </symbol>
+      <symbol id="icon-cycle" viewBox="0 0 24 24">
+        <circle class="secondary" cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2.5" opacity="0.25"/>
+        <path class="primary" d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z" fill="currentColor"/>
+      </symbol>
+      <symbol id="icon-calendar" viewBox="0 0 24 24">
+        <rect class="secondary" x="3" y="6" width="18" height="15" rx="2" opacity="0.25" fill="currentColor"/>
+        <path class="primary" d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h2v2H7zm4 0h2v2h-2zm4 0h2v2h-2z" fill="currentColor"/>
+      </symbol>
+      <symbol id="icon-arrow-left" viewBox="0 0 24 24">
+        <circle class="secondary" cx="12" cy="12" r="8.5" opacity="0.25" fill="currentColor"/>
+        <path class="primary" d="M14 7l-5 5 5 5V7z" fill="currentColor"/>
+      </symbol>
+      <symbol id="icon-arrow-right" viewBox="0 0 24 24">
+        <circle class="secondary" cx="12" cy="12" r="8.5" opacity="0.25" fill="currentColor"/>
+        <path class="primary" d="M10 17l5-5-5-5v10z" fill="currentColor"/>
+      </symbol>
+      <symbol id="icon-close" viewBox="0 0 24 24">
+        <circle class="secondary" cx="12" cy="12" r="8.5" opacity="0.2" fill="currentColor"/>
+        <path class="primary" d="M15.3 8.7L13.4 10.6 15.3 12.5 14 13.8 12.1 11.9 10.2 13.8 8.9 12.5 10.8 10.6 8.9 8.7 10.2 7.4 12.1 9.3 14 7.4z" fill="currentColor"/>
+      </symbol>
+    </defs>
+  </svg>
+
   <header>
     <div style="display: flex; align-items: center; gap: 16px;">
       <a href="#" class="brand">
-        <span>🪄 TaskMage</span>
+        <svg class="icon icon-lg"><use href="#icon-wand"/></svg>
+        <span>TaskMage</span>
         <span class="version">v0.9.1</span>
       </a>
       <div class="live-status">
@@ -627,10 +727,12 @@
     <div class="toolbar">
       <div class="nav-tabs">
         <button class="nav-tab active" id="tab-kanban" onclick="switchView('kanban')">
-          <span>📊 Kanban</span>
+          <svg class="icon"><use href="#icon-kanban"/></svg>
+          <span>Kanban</span>
         </button>
         <button class="nav-tab" id="tab-list" onclick="switchView('list')">
-          <span>📋 Liste</span>
+          <svg class="icon"><use href="#icon-list"/></svg>
+          <span>Liste</span>
         </button>
       </div>
 
@@ -640,19 +742,23 @@
       </div>
 
       <button class="btn" id="btn-hide-completed" onclick="toggleHideCompleted()">
-        <span id="hide-completed-text">👁️ Erledigte ausblenden</span>
+        <svg class="icon" id="hide-icon"><use href="#icon-eye"/></svg>
+        <span id="hide-completed-text">Erledigte ausblenden</span>
       </button>
 
       <button class="btn btn-primary" onclick="openCreateModal()">
-        <span>➕ Neu</span>
+        <svg class="icon"><use href="#icon-plus"/></svg>
+        <span>Neu</span>
       </button>
 
       <button class="btn btn-danger" onclick="purgeCompletedTasks()" title="Erledigte Aufgaben löschen">
-        <span>🗑️ Purge</span>
+        <svg class="icon"><use href="#icon-trash"/></svg>
+        <span>Purge</span>
       </button>
 
       <button class="btn" onclick="toggleTheme()" title="Farbschema umschalten">
-        <span id="theme-btn-text">🌓 Theme</span>
+        <svg class="icon"><use href="#icon-theme"/></svg>
+        <span id="theme-btn-text">Theme</span>
       </button>
     </div>
   </header>
@@ -700,8 +806,8 @@
   <div class="modal-backdrop" id="task-modal" onclick="onModalBackdropClick(event)">
     <div class="modal">
       <div class="modal-header">
-        <span id="modal-title">Aufgabe bearbeiten</span>
-        <button class="btn-icon" onclick="closeModal()">✕</button>
+        <span id="modal-title" style="display: flex; align-items: center; gap: 8px;">Aufgabe bearbeiten</span>
+        <button class="btn-icon" onclick="closeModal()" title="Schließen"><svg class="icon icon-sm"><use href="#icon-close"/></svg></button>
       </div>
       <div class="modal-body">
         <input type="hidden" id="edit-task-id">
@@ -808,12 +914,15 @@
     function updateHideCompletedButton() {
       const btn = document.getElementById('btn-hide-completed');
       const txt = document.getElementById('hide-completed-text');
+      const icon = document.getElementById('hide-icon');
       if (config.hide_completed) {
         btn.classList.add('active');
-        txt.textContent = '👁️ Erledigte: Ausgeblendet';
+        txt.textContent = 'Erledigte: Ausgeblendet';
+        if (icon) icon.querySelector('use').setAttribute('href', '#icon-eye-slash');
       } else {
         btn.classList.remove('active');
-        txt.textContent = '👁️ Erledigte ausblenden';
+        txt.textContent = 'Erledigte ausblenden';
+        if (icon) icon.querySelector('use').setAttribute('href', '#icon-eye');
       }
     }
 
@@ -961,7 +1070,7 @@
             badges.innerHTML += `<span class="badge ${prioClass}">!${task.priority.toLowerCase()}</span>`;
           }
           if (task.due_date) {
-            badges.innerHTML += `<span class="badge badge-due">📅 ${escapeHtml(task.due_date)}</span>`;
+            badges.innerHTML += `<span class="badge badge-due"><svg class="icon icon-sm"><use href="#icon-calendar"/></svg> ${escapeHtml(task.due_date)}</span>`;
           }
           if (task.tags && task.tags.length > 0) {
             task.tags.forEach(t => {
@@ -988,7 +1097,7 @@
           if (colIndex > 0) {
             const prevBtn = document.createElement('button');
             prevBtn.className = 'btn-icon';
-            prevBtn.innerHTML = '←';
+            prevBtn.innerHTML = '<svg class="icon icon-sm"><use href="#icon-arrow-left"/></svg>';
             prevBtn.title = 'In vorherigen Status verschieben';
             prevBtn.onclick = (e) => {
               e.stopPropagation();
@@ -1000,7 +1109,7 @@
           if (colIndex < config.statuses.length - 1) {
             const nextBtn = document.createElement('button');
             nextBtn.className = 'btn-icon';
-            nextBtn.innerHTML = '→';
+            nextBtn.innerHTML = '<svg class="icon icon-sm"><use href="#icon-arrow-right"/></svg>';
             nextBtn.title = 'In nächsten Status verschieben';
             nextBtn.onclick = (e) => {
               e.stopPropagation();
@@ -1011,7 +1120,7 @@
 
           const editBtn = document.createElement('button');
           editBtn.className = 'btn-icon';
-          editBtn.innerHTML = '✏️';
+          editBtn.innerHTML = '<svg class="icon icon-sm"><use href="#icon-edit"/></svg>';
           editBtn.title = 'Bearbeiten';
           editBtn.onclick = (e) => {
             e.stopPropagation();
@@ -1021,7 +1130,7 @@
 
           const delBtn = document.createElement('button');
           delBtn.className = 'btn-icon del';
-          delBtn.innerHTML = '🗑️';
+          delBtn.innerHTML = '<svg class="icon icon-sm"><use href="#icon-trash"/></svg>';
           delBtn.title = 'Löschen';
           delBtn.onclick = (e) => {
             e.stopPropagation();
@@ -1120,9 +1229,9 @@
         const tdAct = document.createElement('td');
         tdAct.style.textAlign = 'right';
         tdAct.innerHTML = `
-          <button class="btn-icon" title="Status weiterschalten" onclick="cycleTask('${task.id}')">🔄</button>
-          <button class="btn-icon" title="Bearbeiten" onclick="openEditModal('${task.id}')">✏️</button>
-          <button class="btn-icon del" title="Löschen" onclick="deleteTask('${task.id}')">🗑️</button>
+          <button class="btn-icon" title="Status weiterschalten" onclick="cycleTask('${task.id}')"><svg class="icon icon-sm"><use href="#icon-cycle"/></svg></button>
+          <button class="btn-icon" title="Bearbeiten" onclick="openEditModal('${task.id}')"><svg class="icon icon-sm"><use href="#icon-edit"/></svg></button>
+          <button class="btn-icon del" title="Löschen" onclick="deleteTask('${task.id}')"><svg class="icon icon-sm"><use href="#icon-trash"/></svg></button>
         `;
         tr.appendChild(tdAct);
 
@@ -1178,8 +1287,8 @@
           <div class="detail-notes-box">${escapeHtml(task.notes || '(keine Notizen vorhanden)')}</div>
         </div>
         <div style="display: flex; gap: 8px; margin-top: 10px;">
-          <button class="btn btn-primary" style="flex: 1;" onclick="openEditModal('${task.id}')">✏️ Bearbeiten</button>
-          <button class="btn btn-danger" onclick="deleteTask('${task.id}')">🗑️ Löschen</button>
+          <button class="btn btn-primary" style="flex: 1;" onclick="openEditModal('${task.id}')"><svg class="icon"><use href="#icon-edit"/></svg> Bearbeiten</button>
+          <button class="btn btn-danger" onclick="deleteTask('${task.id}')"><svg class="icon"><use href="#icon-trash"/></svg> Löschen</button>
         </div>
       `;
     }
@@ -1187,7 +1296,7 @@
     // Modal Operations
     function openCreateModal() {
       isModalOpen = true;
-      document.getElementById('modal-title').textContent = '➕ Neue Aufgabe erstellen';
+      document.getElementById('modal-title').innerHTML = '<svg class="icon"><use href="#icon-plus"/></svg> Neue Aufgabe erstellen';
       document.getElementById('edit-task-id').value = '';
       document.getElementById('task-title-input').value = '';
       document.getElementById('task-due-input').value = '';
@@ -1205,7 +1314,7 @@
       if (!task) return;
 
       isModalOpen = true;
-      document.getElementById('modal-title').textContent = '✏️ Aufgabe bearbeiten';
+      document.getElementById('modal-title').innerHTML = '<svg class="icon"><use href="#icon-edit"/></svg> Aufgabe bearbeiten';
       document.getElementById('edit-task-id').value = task.id;
       document.getElementById('task-title-input').value = task.title || '';
       document.getElementById('task-due-input').value = task.due_date || '';
