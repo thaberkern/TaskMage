@@ -7,6 +7,11 @@ use std::path::{Path, PathBuf};
 
 pub const CONFIG_FILE_NAME: &str = ".taskmage.toml";
 pub const DEFAULT_TASKS_FILE: &str = "TASKS.md";
+pub const DEFAULT_SERVER_PORT: u16 = 1337;
+
+pub fn default_server_port() -> u16 {
+    DEFAULT_SERVER_PORT
+}
 
 pub fn default_statuses_for_lang(lang: Language) -> Vec<String> {
     match lang {
@@ -108,6 +113,10 @@ pub struct Config {
     pub light_theme: LightTheme,
     #[serde(default)]
     pub hide_completed: bool,
+    #[serde(default, alias = "web_server_enabled")]
+    pub server_enabled: bool,
+    #[serde(default = "default_server_port", alias = "web_server_port")]
+    pub server_port: u16,
 }
 
 impl Default for Config {
@@ -123,6 +132,8 @@ impl Default for Config {
             dark_theme: DarkTheme::default(),
             light_theme: LightTheme::default(),
             hide_completed: false,
+            server_enabled: false,
+            server_port: DEFAULT_SERVER_PORT,
         }
     }
 }
@@ -140,6 +151,8 @@ impl Config {
             dark_theme: DarkTheme::default(),
             light_theme: LightTheme::default(),
             hide_completed: false,
+            server_enabled: false,
+            server_port: DEFAULT_SERVER_PORT,
         }
     }
 
@@ -176,6 +189,12 @@ impl Config {
 
     pub fn with_hide_completed(mut self, hide: bool) -> Self {
         self.hide_completed = hide;
+        self
+    }
+
+    pub fn with_server(mut self, enabled: bool, port: u16) -> Self {
+        self.server_enabled = enabled;
+        self.server_port = port;
         self
     }
 

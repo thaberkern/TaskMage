@@ -15,6 +15,7 @@ pub struct KanbanContext<'a> {
     pub statuses: &'a [String],
     pub completed_status: &'a str,
     pub hide_completed: bool,
+    pub web_server_port: Option<u16>,
     pub selected_col: usize,
     pub selected_row: usize,
     pub tasks_file: Option<&'a Path>,
@@ -39,6 +40,7 @@ pub fn render_kanban_board(ctx: KanbanContext<'_>, frame: &mut Frame) {
     render_header(
         ctx.tasks_file,
         ctx.hide_completed,
+        ctx.web_server_port,
         ctx.messages,
         ctx.theme,
         frame,
@@ -93,6 +95,7 @@ pub fn render_kanban_board(ctx: KanbanContext<'_>, frame: &mut Frame) {
 fn render_header(
     tasks_file: Option<&Path>,
     hide_completed: bool,
+    web_server_port: Option<u16>,
     messages: &Messages,
     theme: &Theme,
     frame: &mut Frame,
@@ -136,6 +139,16 @@ fn render_header(
             " 👁️ Erledigte ausgeblendet [x] ",
             Style::default()
                 .fg(theme.warning)
+                .add_modifier(Modifier::BOLD),
+        ));
+    }
+
+    if let Some(port) = web_server_port {
+        header_spans.push(Span::styled(" • ", Style::default().fg(theme.text_muted)));
+        header_spans.push(Span::styled(
+            format!(" 🌐 http://127.0.0.1:{port} "),
+            Style::default()
+                .fg(theme.accent)
                 .add_modifier(Modifier::BOLD),
         ));
     }

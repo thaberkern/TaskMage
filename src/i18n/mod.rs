@@ -375,6 +375,62 @@ impl Messages {
         }
     }
 
+    pub fn settings_server_title(&self) -> &'static str {
+        match self.lang {
+            Language::De => " 🌐 Lokaler Webserver (Web UI) ",
+            Language::En => " 🌐 Local Web Server (Web UI) ",
+        }
+    }
+
+    pub fn settings_server_label(&self) -> &'static str {
+        match self.lang {
+            Language::De => " Webserver Status:                 ",
+            Language::En => " Web Server Status:                ",
+        }
+    }
+
+    pub fn settings_server_disabled(&self) -> &'static str {
+        match self.lang {
+            Language::De => " [ 1: Aus (Disabled) ] ",
+            Language::En => " [ 1: Disabled (Off) ] ",
+        }
+    }
+
+    pub fn settings_server_enabled(&self) -> &'static str {
+        match self.lang {
+            Language::De => " [ 2: Ein (Enabled) ] ",
+            Language::En => " [ 2: Enabled (On) ] ",
+        }
+    }
+
+    pub fn settings_server_port_label(&self) -> &'static str {
+        match self.lang {
+            Language::De => " Port (Standard 1337):              ",
+            Language::En => " Port (Default 1337):              ",
+        }
+    }
+
+    pub fn settings_server_port_btn(&self, port: u16) -> String {
+        match self.lang {
+            Language::De => format!(" [ Port: {port} ] (ändern mit [p]) "),
+            Language::En => format!(" [ Port: {port} ] (change with [p]) "),
+        }
+    }
+
+    pub fn settings_dialog_port_title(&self) -> &'static str {
+        match self.lang {
+            Language::De => " Webserver-Port konfigurieren ",
+            Language::En => " Configure Web Server Port ",
+        }
+    }
+
+    pub fn settings_err_port_invalid(&self) -> &'static str {
+        match self.lang {
+            Language::De => "Port muss eine Zahl zwischen 1 und 65535 sein!",
+            Language::En => "Port must be a number between 1 and 65535!",
+        }
+    }
+
     pub fn settings_pipeline_title(&self) -> &'static str {
         match self.lang {
             Language::De => " Status-Pipeline (Reihenfolge des Workflows) ",
@@ -671,6 +727,15 @@ impl Messages {
         match self.lang {
             Language::De => "Aufgaben neu von Datei geladen.",
             Language::En => "Tasks reloaded from file.",
+        }
+    }
+
+    pub fn msg_server_status(&self, enabled: bool, port: u16) -> String {
+        match (self.lang, enabled) {
+            (Language::De, true) => format!("🌐 Webserver aktiviert auf Port {port}."),
+            (Language::De, false) => "🌐 Webserver deaktiviert.".to_string(),
+            (Language::En, true) => format!("🌐 Web server enabled on port {port}."),
+            (Language::En, false) => "🌐 Web server disabled.".to_string(),
         }
     }
 }

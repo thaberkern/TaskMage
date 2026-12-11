@@ -241,8 +241,9 @@ Ensure `~/.local/bin` is in your `PATH`.
 
 | Key | Action |
 | :--- | :--- |
-| `Tab` / `Shift+Tab` | Navigate settings sections (Layout, Hide Done, Themes, Language, Statuses, Save, Back) |
-| `1` / `2` / `Space` | Toggle layout (Horizontal vs. Vertical) or toggle Hide Completed |
+| `Tab` / `Shift+Tab` | Navigate settings sections (Layout, Hide Done, Themes, Language, Web Server, Statuses, Save, Back) |
+| `1` / `2` / `Space` | Toggle layout (Horizontal vs. Vertical), Hide Completed, or Web Server (On/Off) |
+| `p` / `e` | In Web Server setting: Configure port (1 - 65535) |
 | `Space` / `m` | In Theme setting: Toggle Dark Mode ↔ Light Mode |
 | `1` .. `5` / `←`/`→` | In Theme setting: Select curated color palette with **instant live preview** |
 | `↑` / `k` / `↓` / `j` | Select status in pipeline |
@@ -332,6 +333,10 @@ light_theme = "solarized-light"
 
 # Whether completed tasks should be hidden by default
 hide_completed = false
+
+# Embedded Web Server (disabled by default, standard port 1337)
+server_enabled = false
+server_port = 1337
 ```
 
 You can customize this configuration directly or interactively through the in-app Settings screen (`c`).
@@ -368,7 +373,49 @@ taskmage toggle t-12345678
 
 # Delete a task
 taskmage delete t-12345678
+
+# Run standalone embedded web server
+taskmage serve
+taskmage serve --port 8080
 ```
+
+---
+
+## Embedded Web Server & Web UI
+
+TaskMage includes an integrated, zero-dependency local web server and Single-Page Web application embedded directly into the binary.
+
+### Key Highlights
+- **Single-Binary Zero Dependencies**: No separate files, Node.js, npm, or external CDNs required. Works 100% offline.
+- **TUI & Headless Activation**:
+  - Automatically starts in a background thread when enabled in Settings (`[c]`) or `.taskmage.toml` (`server_enabled = true`).
+  - Or run standalone in terminal via `taskmage serve [--port 1337]`.
+- **Live Bidirectional Sync**:
+  - The Web UI automatically polls (~2s) for filesystem updates.
+  - The TUI automatically monitors file `mtime` and reloads external modifications in real-time.
+- **Full Feature Parity with TUI**:
+  - **Kanban Board** with card column shifting and drag-and-drop workflow.
+  - **List View** with interactive task details inspector.
+  - Full task creation and editing modal (priority, due dates, `#tags`, section, notes).
+  - Quick filter for hiding completed tasks (`[x]`) and full-text search.
+  - Single-click toggle (`[ ]` / `[✓]`), cycle status, delete, and bulk purge.
+  - Dark Mode and Light Mode support matching TaskMage's terminal palettes.
+
+### REST API Endpoints
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/` | Serves embedded Single-Page Web UI |
+| `GET` | `/api/tasks` | List tasks (supports `?status=`, `?priority=`, `?tag=`, `?all=`) |
+| `POST` | `/api/tasks` | Create new task from JSON |
+| `GET` | `/api/tasks/:id` | Get details of a single task |
+| `PUT` | `/api/tasks/:id` | Update task fields |
+| `POST` | `/api/tasks/:id/toggle` | Toggle task completion |
+| `POST` | `/api/tasks/:id/cycle` | Cycle task to next status |
+| `DELETE` | `/api/tasks/:id` | Delete task |
+| `POST` | `/api/tasks/purge` | Purge all completed tasks |
+| `GET` | `/api/config` | Get current workflow statuses and configuration |
+| `GET` | `/api/sections` | Get document sections / headings |
 
 ### 2. Model Context Protocol (MCP) Integration
 

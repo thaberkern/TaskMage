@@ -15,9 +15,16 @@ pub enum SettingsFocus {
     HideCompletedToggle,
     ThemeToggle,
     LanguageToggle,
+    ServerToggle,
     StatusList,
     SaveButton,
     BackButton,
+}
+
+#[derive(Debug, Clone)]
+pub struct PortDialogState {
+    pub input: String,
+    pub error_message: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -37,9 +44,12 @@ pub struct SettingsState {
     pub hide_completed: bool,
     pub statuses: Vec<String>,
     pub completed_status: String,
+    pub server_enabled: bool,
+    pub server_port: u16,
     pub selected_index: usize,
     pub focus: SettingsFocus,
     pub editing_dialog: Option<StatusDialogState>,
+    pub port_dialog: Option<PortDialogState>,
     pub status_message: Option<String>,
 }
 
@@ -54,6 +64,8 @@ impl SettingsState {
         hide_completed: bool,
         statuses: Vec<String>,
         completed_status: String,
+        server_enabled: bool,
+        server_port: u16,
     ) -> Self {
         Self {
             layout,
@@ -64,9 +76,12 @@ impl SettingsState {
             hide_completed,
             statuses,
             completed_status,
+            server_enabled,
+            server_port,
             selected_index: 0,
             focus: SettingsFocus::LayoutToggle,
             editing_dialog: None,
+            port_dialog: None,
             status_message: None,
         }
     }
@@ -253,6 +268,44 @@ impl SettingsState {
         self.editing_dialog = None;
         true
     }
+
+    pub fn toggle_server(&mut self) {
+        self.server_enabled = !self.server_enabled;
+        self.status_message = Some(if self.server_enabled {
+            format!("Web Server: Enabled (Port {})", self.server_port)
+        } else {
+            "Web Server: Disabled".to_string()
+        });
+    }
+
+    pub fn open_port_dialog(&mut self) {
+        self.port_dialog = Some(PortDialogState {
+            input: self.server_port.to_string(),
+            error_message: None,
+        });
+    }
+
+    pub fn confirm_port_dialog(&mut self, messages: &Messages) -> bool {
+        let input = match &self.port_dialog {
+            Some(d) => d.input.trim().to_string(),
+            None => return false,
+        };
+
+        match input.parse::<u16>() {
+            Ok(p) if p > 0 => {
+                self.server_port = p;
+                self.status_message = Some(format!("Web Server Port: {p}"));
+                self.port_dialog = None;
+                true
+            }
+            _ => {
+                if let Some(dialog) = &mut self.port_dialog {
+                    dialog.error_message = Some(messages.settings_err_port_invalid().to_string());
+                }
+                false
+            }
+        }
+    }
 }
 
 pub fn render(
@@ -275,6 +328,7 @@ pub fn render(
             Constraint::Length(3), // Hide Completed Setting
             Constraint::Length(4), // Theme Setting (Mode + Palette)
             Constraint::Length(3), // Language Setting
+            Constraint::Length(3), // Web Server Setting
             Constraint::Min(6),    // Statuses & Help
             Constraint::Length(3), // Action buttons
             Constraint::Length(3), // Dedicated Footer
@@ -563,7 +617,66 @@ pub fn render(
     let lang_p = Paragraph::new(lang_line).block(lang_block);
     frame.render_widget(lang_p, chunks[4]);
 
-    // 6. Workflow Status Pipeline & Help (Split into List and Sidebar)
+    // 6. Web Server Setting
+    let is_server_focused = state.focus == SettingsFocus::ServerToggle;
+    let server_border = if is_server_focused {
+        theme.border_focused
+    } else {
+        theme.border
+    };
+
+    let server_off_style = if !state.server_enabled {
+        Style::default()
+            .fg(Color::Black)
+            .bg(theme.primary)
+            .add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(theme.text_muted)
+    };
+
+    let server_on_style = if state.server_enabled {
+        Style::default()
+            .fg(Color::Black)
+            .bg(theme.primary)
+            .add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(theme.text_muted)
+    };
+
+    let server_line = Line::from(vec![
+        Span::styled(
+            messages.settings_server_label(),
+            Style::default().fg(theme.text),
+        ),
+        Span::styled(messages.settings_server_disabled(), server_off_style),
+        Span::raw("   "),
+        Span::styled(messages.settings_server_enabled(), server_on_style),
+        Span::raw("   "),
+        Span::styled(
+            messages.settings_server_port_btn(state.server_port),
+            if is_server_focused {
+                Style::default()
+                    .fg(theme.accent)
+                    .add_modifier(Modifier::BOLD)
+            } else {
+                Style::default().fg(theme.text_muted)
+            },
+        ),
+        Span::styled(
+            messages.settings_layout_hint(),
+            Style::default().fg(theme.text_muted),
+        ),
+    ]);
+
+    let server_block = Block::default()
+        .title(messages.settings_server_title())
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(server_border));
+    let server_p = Paragraph::new(server_line).block(server_block);
+    frame.render_widget(server_p, chunks[5]);
+
+    // 7. Workflow Status Pipeline & Help (Split into List and Sidebar)
     let is_status_focused = state.focus == SettingsFocus::StatusList;
     let status_border = if is_status_focused {
         theme.border_focused
@@ -574,7 +687,7 @@ pub fn render(
     let body_chunks = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
-        .split(chunks[5]);
+        .split(chunks[6]);
 
     let list_items: Vec<ListItem> = state
         .statuses
@@ -710,11 +823,11 @@ pub fn render(
     let help_p = Paragraph::new(help_lines).block(help_block);
     frame.render_widget(help_p, body_chunks[1]);
 
-    // 7. Action Buttons (Save & Back)
+    // 8. Action Buttons (Save & Back)
     let btn_chunks = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
-        .split(chunks[6]);
+        .split(chunks[7]);
 
     let is_save_focused = state.focus == SettingsFocus::SaveButton;
     let save_border = if is_save_focused {
@@ -772,7 +885,7 @@ pub fn render(
     );
     frame.render_widget(back_btn, btn_chunks[1]);
 
-    // 8. Dedicated Footer
+    // 9. Dedicated Footer
     let footer_block = Block::default()
         .title(" ⌨️ Navigation ")
         .borders(Borders::ALL)
@@ -804,6 +917,13 @@ pub fn render(
             ),
             Span::styled("Toggle  ", Style::default().fg(theme.text)),
             Span::styled(
+                "[p/e] ",
+                Style::default()
+                    .fg(theme.primary)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled("Port  ", Style::default().fg(theme.text)),
+            Span::styled(
                 "[Enter] ",
                 Style::default()
                     .fg(theme.primary)
@@ -823,11 +943,89 @@ pub fn render(
     let footer = Paragraph::new(footer_line)
         .alignment(Alignment::Center)
         .block(footer_block);
-    frame.render_widget(footer, chunks[7]);
+    frame.render_widget(footer, chunks[8]);
 
-    // Render Sub-dialog if open
+    // Render Sub-dialogs if open
     if let Some(dialog) = &state.editing_dialog {
         render_status_dialog(dialog, messages, theme, frame, area);
+    }
+    if let Some(dialog) = &state.port_dialog {
+        render_port_dialog(dialog, messages, theme, frame, area);
+    }
+}
+
+fn render_port_dialog(
+    dialog: &PortDialogState,
+    messages: &Messages,
+    theme: &Theme,
+    frame: &mut Frame,
+    area: Rect,
+) {
+    let popup_width = 46.min(area.width.saturating_sub(4));
+    let popup_height = 9.min(area.height.saturating_sub(2));
+
+    let x = (area.width.saturating_sub(popup_width)) / 2;
+    let y = (area.height.saturating_sub(popup_height)) / 2;
+    let popup_area = Rect::new(x, y, popup_width, popup_height);
+
+    frame.render_widget(Clear, popup_area);
+
+    let title = messages.settings_dialog_port_title();
+
+    let block = Block::default()
+        .title(Line::from(vec![Span::styled(
+            title,
+            Style::default()
+                .fg(theme.accent)
+                .add_modifier(Modifier::BOLD),
+        )]))
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(theme.accent));
+
+    frame.render_widget(block, popup_area);
+
+    let inner_chunks = Layout::default()
+        .direction(Direction::Vertical)
+        .margin(1)
+        .constraints([
+            Constraint::Length(1), // Prompt
+            Constraint::Length(3), // Input field
+            Constraint::Length(1), // Error or Hint
+        ])
+        .split(popup_area);
+
+    let prompt = Paragraph::new(title).style(Style::default().fg(theme.text));
+    frame.render_widget(prompt, inner_chunks[0]);
+
+    let input_block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(theme.primary));
+
+    let input_line = Line::from(vec![
+        Span::raw(" "),
+        Span::styled(
+            &dialog.input,
+            Style::default().fg(theme.text).add_modifier(Modifier::BOLD),
+        ),
+        Span::styled("█", Style::default().fg(theme.primary)),
+    ]);
+    let input_p = Paragraph::new(input_line).block(input_block);
+    frame.render_widget(input_p, inner_chunks[1]);
+
+    if let Some(err) = &dialog.error_message {
+        let err_p = Paragraph::new(Line::from(vec![Span::styled(
+            err,
+            Style::default().fg(theme.error),
+        )]));
+        frame.render_widget(err_p, inner_chunks[2]);
+    } else {
+        let hint_p = Paragraph::new(Line::from(vec![Span::styled(
+            " [Enter] Übernehmen   [Esc] Abbrechen ",
+            Style::default().fg(theme.text_muted),
+        )]));
+        frame.render_widget(hint_p, inner_chunks[2]);
     }
 }
 

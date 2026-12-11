@@ -265,7 +265,8 @@ fn test_app_settings_view_and_modify_statuses() {
     app.handle_key(key(KeyCode::Tab)).unwrap();
     app.handle_key(key(KeyCode::Char('3'))).unwrap();
 
-    // 5. Tab to focus StatusList
+    // 5. Tab through ServerToggle to focus StatusList
+    app.handle_key(key(KeyCode::Tab)).unwrap();
     app.handle_key(key(KeyCode::Tab)).unwrap();
 
     // 6. Add new status "QA Verification"

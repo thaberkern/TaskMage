@@ -48,6 +48,7 @@ pub struct App {
     pub should_quit: bool,
     pub last_file_modified: Option<SystemTime>,
     pub last_mtime_check: Instant,
+    pub web_server: Option<crate::web::WebServerHandle>,
 }
 
 impl App {
@@ -66,6 +67,16 @@ impl App {
                     let _ = fs::write(&path, serialized);
                 }
                 let last_file_modified = fs::metadata(&path).and_then(|m| m.modified()).ok();
+                let web_server = if loaded_config.server_enabled {
+                    crate::web::start_web_server(
+                        working_dir.clone(),
+                        Some(path.to_string_lossy().to_string()),
+                        loaded_config.server_port,
+                    )
+                    .ok()
+                } else {
+                    None
+                };
                 Ok(Self {
                     view: AppView::TaskList,
                     active_tab: MainTab::List,
@@ -80,6 +91,7 @@ impl App {
                     should_quit: false,
                     last_file_modified,
                     last_mtime_check: Instant::now(),
+                    web_server,
                 })
             }
             PathResolution::NeedsOnboarding => Ok(Self {
@@ -96,8 +108,13 @@ impl App {
                 should_quit: false,
                 last_file_modified: None,
                 last_mtime_check: Instant::now(),
+                web_server: None,
             }),
         }
+    }
+
+    pub fn web_server_port(&self) -> Option<u16> {
+        self.web_server.as_ref().map(|s| s.port())
     }
 
     pub fn messages(&self) -> Messages {
@@ -359,6 +376,8 @@ impl App {
                     self.config.hide_completed,
                     self.config.statuses.clone(),
                     self.config.completed_status.clone(),
+                    self.config.server_enabled,
+                    self.config.server_port,
                 );
                 self.view = AppView::Settings(settings);
             }
@@ -582,7 +601,31 @@ impl App {
             _ => return Ok(()),
         };
 
-        // 1. If sub-dialog is open (Add or Edit status)
+        // 1. If Port sub-dialog is open
+        if let Some(dialog) = &mut state.port_dialog {
+            match key.code {
+                KeyCode::Esc => {
+                    state.port_dialog = None;
+                }
+                KeyCode::Enter => {
+                    state.confirm_port_dialog(&messages);
+                }
+                KeyCode::Char(c) if c.is_ascii_digit() => {
+                    if dialog.input.len() < 5 {
+                        dialog.input.push(c);
+                        dialog.error_message = None;
+                    }
+                }
+                KeyCode::Backspace => {
+                    dialog.input.pop();
+                    dialog.error_message = None;
+                }
+                _ => {}
+            }
+            return Ok(());
+        }
+
+        // 2. If status sub-dialog is open (Add or Edit status)
         if state.editing_dialog.is_some() {
             match key.code {
                 KeyCode::Esc => {
@@ -608,7 +651,7 @@ impl App {
             return Ok(());
         }
 
-        // 2. Main Settings navigation
+        // 3. Main Settings navigation
         match key.code {
             KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('c') | KeyCode::Char('o') => {
                 self.view = AppView::TaskList;
@@ -618,7 +661,8 @@ impl App {
                     SettingsFocus::LayoutToggle => SettingsFocus::HideCompletedToggle,
                     SettingsFocus::HideCompletedToggle => SettingsFocus::ThemeToggle,
                     SettingsFocus::ThemeToggle => SettingsFocus::LanguageToggle,
-                    SettingsFocus::LanguageToggle => SettingsFocus::StatusList,
+                    SettingsFocus::LanguageToggle => SettingsFocus::ServerToggle,
+                    SettingsFocus::ServerToggle => SettingsFocus::StatusList,
                     SettingsFocus::StatusList => SettingsFocus::SaveButton,
                     SettingsFocus::SaveButton => SettingsFocus::BackButton,
                     SettingsFocus::BackButton => SettingsFocus::LayoutToggle,
@@ -630,7 +674,8 @@ impl App {
                     SettingsFocus::HideCompletedToggle => SettingsFocus::LayoutToggle,
                     SettingsFocus::ThemeToggle => SettingsFocus::HideCompletedToggle,
                     SettingsFocus::LanguageToggle => SettingsFocus::ThemeToggle,
-                    SettingsFocus::StatusList => SettingsFocus::LanguageToggle,
+                    SettingsFocus::ServerToggle => SettingsFocus::LanguageToggle,
+                    SettingsFocus::StatusList => SettingsFocus::ServerToggle,
                     SettingsFocus::SaveButton => SettingsFocus::StatusList,
                     SettingsFocus::BackButton => SettingsFocus::SaveButton,
                 };
@@ -640,6 +685,7 @@ impl App {
                 SettingsFocus::HideCompletedToggle => state.toggle_hide_completed(),
                 SettingsFocus::ThemeToggle => state.cycle_theme_variant(key.code == KeyCode::Right),
                 SettingsFocus::LanguageToggle => state.cycle_language(),
+                SettingsFocus::ServerToggle => state.toggle_server(),
                 _ => {}
             },
             KeyCode::Char('1') => match state.focus {
@@ -658,6 +704,10 @@ impl App {
                     state.language = LanguageChoice::Auto;
                     state.status_message = Some("Language: Auto (System)".to_string());
                 }
+                SettingsFocus::ServerToggle => {
+                    state.server_enabled = false;
+                    state.status_message = Some("Web Server: Disabled".to_string());
+                }
                 _ => {}
             },
             KeyCode::Char('2') => match state.focus {
@@ -675,6 +725,11 @@ impl App {
                 SettingsFocus::LanguageToggle => {
                     state.language = LanguageChoice::De;
                     state.status_message = Some("Language: Deutsch".to_string());
+                }
+                SettingsFocus::ServerToggle => {
+                    state.server_enabled = true;
+                    state.status_message =
+                        Some(format!("Web Server: Enabled (Port {})", state.server_port));
                 }
                 _ => {}
             },
@@ -738,8 +793,17 @@ impl App {
             KeyCode::Char('a') => {
                 state.open_add_dialog();
             }
+            KeyCode::Char('p') => {
+                if state.focus == SettingsFocus::ServerToggle {
+                    state.open_port_dialog();
+                }
+            }
             KeyCode::Char('e') => {
-                state.open_edit_dialog();
+                if state.focus == SettingsFocus::ServerToggle {
+                    state.open_port_dialog();
+                } else {
+                    state.open_edit_dialog();
+                }
             }
             KeyCode::Char('d') => {
                 state.remove_selected(&messages);
@@ -756,6 +820,9 @@ impl App {
                 }
                 SettingsFocus::LanguageToggle => {
                     state.cycle_language();
+                }
+                SettingsFocus::ServerToggle => {
+                    state.toggle_server();
                 }
                 SettingsFocus::StatusList => {
                     state.set_selected_as_completed();
@@ -780,6 +847,9 @@ impl App {
                 SettingsFocus::LanguageToggle => {
                     state.cycle_language();
                 }
+                SettingsFocus::ServerToggle => {
+                    state.open_port_dialog();
+                }
                 SettingsFocus::StatusList => {
                     state.open_edit_dialog();
                 }
@@ -797,20 +867,35 @@ impl App {
     }
 
     fn save_settings(&mut self) -> io::Result<()> {
-        let (layout, theme, dark_theme, light_theme, language, hide_completed, statuses, completed) =
-            match &self.view {
-                AppView::Settings(s) => (
-                    s.layout,
-                    s.theme,
-                    s.dark_theme,
-                    s.light_theme,
-                    s.language,
-                    s.hide_completed,
-                    s.statuses.clone(),
-                    s.completed_status.clone(),
-                ),
-                _ => return Ok(()),
-            };
+        let (
+            layout,
+            theme,
+            dark_theme,
+            light_theme,
+            language,
+            hide_completed,
+            statuses,
+            completed,
+            server_enabled,
+            server_port,
+        ) = match &self.view {
+            AppView::Settings(s) => (
+                s.layout,
+                s.theme,
+                s.dark_theme,
+                s.light_theme,
+                s.language,
+                s.hide_completed,
+                s.statuses.clone(),
+                s.completed_status.clone(),
+                s.server_enabled,
+                s.server_port,
+            ),
+            _ => return Ok(()),
+        };
+
+        let old_server_enabled = self.config.server_enabled;
+        let old_server_port = self.config.server_port;
 
         self.config.layout = layout;
         self.config.theme = theme;
@@ -820,7 +905,25 @@ impl App {
         self.config.hide_completed = hide_completed;
         self.config.statuses = statuses;
         self.config.completed_status = completed;
+        self.config.server_enabled = server_enabled;
+        self.config.server_port = server_port;
         self.config.save_to_dir(&self.working_dir)?;
+
+        if server_enabled {
+            if !old_server_enabled || old_server_port != server_port || self.web_server.is_none() {
+                self.web_server = None;
+                self.web_server = crate::web::start_web_server(
+                    self.working_dir.clone(),
+                    self.tasks_file
+                        .as_ref()
+                        .map(|p| p.to_string_lossy().to_string()),
+                    server_port,
+                )
+                .ok();
+            }
+        } else {
+            self.web_server = None;
+        }
 
         self.status_message = Some(self.messages().msg_settings_saved().to_string());
         self.view = AppView::TaskList;
@@ -916,6 +1019,8 @@ impl App {
                     self.config.hide_completed,
                     self.config.statuses.clone(),
                     self.config.completed_status.clone(),
+                    self.config.server_enabled,
+                    self.config.server_port,
                 );
                 self.view = AppView::Settings(settings);
             }
@@ -1160,6 +1265,7 @@ impl App {
                                 selected_index: self.selected_task_index,
                                 layout_mode: self.config.layout,
                                 hide_completed: self.config.hide_completed,
+                                web_server_port: self.web_server_port(),
                                 tasks_file: self.tasks_file.as_deref(),
                                 status_message: self.status_message.as_deref(),
                                 messages: &messages,
@@ -1175,6 +1281,7 @@ impl App {
                                 statuses: &self.config.statuses,
                                 completed_status: &self.config.completed_status,
                                 hide_completed: self.config.hide_completed,
+                                web_server_port: self.web_server_port(),
                                 selected_col: self.kanban_col_index,
                                 selected_row: self.kanban_row_index,
                                 tasks_file: self.tasks_file.as_deref(),

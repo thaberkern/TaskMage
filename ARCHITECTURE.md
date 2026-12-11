@@ -176,4 +176,31 @@ The codebase follows a modular clean-architecture design:
   - Manual reload shortcut (`r` / `F5`) allows forcing an immediate reload from disk at any time.
 - **Status**: Accepted.
 
+### ADR-012: Embedded Web Server & Single-Binary Web UI
+- **Decision**: Integrate a synchronous, lightweight HTTP server into the TaskMage binary to serve a full-featured, zero-dependency Web UI and REST API without external assets.
+- **Context**: Users and local workflows benefit from interacting with TaskMage via a desktop web browser (e.g. for drag-and-drop Kanban, mouse interaction, or remote local device access) without installing node, npm, or web frameworks.
+- **Architecture**:
+  - Embedded HTTP server powered by `tiny_http` (`src/web/server.rs`):
+    - Synchronous standard library threads (`std::thread`), zero async runtime overhead or tokio dependencies.
+    - Controlled via `.taskmage.toml` (`server_enabled = false`, `server_port = 1337`) and TUI Settings screen.
+    - Background lifecycle thread spawned on app start (or settings save) and terminated cleanly on exit.
+    - Headless CLI subcommand: `taskmage serve [--port <PORT>]` to run as a dedicated local server.
+  - REST API Endpoints:
+    - `GET /` & `GET /index.html`: Serves embedded single-page application (`include_str!("assets/index.html")`).
+    - `GET /api/tasks`: List tasks with query filtering (`status`, `priority`, `tag`, `all`).
+    - `POST /api/tasks`: Create tasks.
+    - `GET /api/tasks/{id}`, `PUT /api/tasks/{id}`, `DELETE /api/tasks/{id}`: Task CRUD operations.
+    - `POST /api/tasks/{id}/toggle`: Toggle completion.
+    - `POST /api/tasks/{id}/cycle`: Advance workflow status.
+    - `POST /api/tasks/purge`: Purge completed tasks.
+    - `GET /api/config`: Current workflow statuses, completed status, and settings.
+    - `GET /api/sections`: Available Markdown sections.
+  - Single-Page Web UI:
+    - 100% self-contained HTML/CSS/JS (no external CDNs, completely offline-functional).
+    - Default Kanban view with column shifts, alternative responsive List view with inspector panel.
+    - Task create/edit modal with priority pills, tag badges, and due date support.
+    - Automatic polling (~2s) detecting changes written by the TUI or external processes.
+    - Visual badge in TUI header showing `🌐 http://127.0.0.1:<port>` when active.
+- **Status**: Accepted.
+
 

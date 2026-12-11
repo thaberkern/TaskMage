@@ -161,3 +161,16 @@ fn test_config_theme_and_hide_completed_serialization() {
     assert!(loaded.hide_completed);
     assert_eq!(loaded.active_theme().name, "Tokyo Night");
 }
+
+#[test]
+fn test_config_server_serialization() {
+    let dir = tempdir().unwrap();
+    let dir_path = dir.path();
+
+    let config = Config::new("tasks.md").with_server(true, 8080);
+    config.save_to_dir(dir_path).unwrap();
+
+    let loaded = Config::load_from_dir(dir_path).unwrap().unwrap();
+    assert!(loaded.server_enabled);
+    assert_eq!(loaded.server_port, 8080);
+}

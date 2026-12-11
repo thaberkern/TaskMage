@@ -16,6 +16,7 @@ pub struct MainViewContext<'a> {
     pub selected_index: usize,
     pub layout_mode: ListLayout,
     pub hide_completed: bool,
+    pub web_server_port: Option<u16>,
     pub tasks_file: Option<&'a Path>,
     pub status_message: Option<&'a str>,
     pub messages: &'a Messages,
@@ -80,6 +81,19 @@ pub fn render_main_view(ctx: MainViewContext<'_>, frame: &mut Frame) {
             " 👁️ Erledigte ausgeblendet [x] ",
             Style::default()
                 .fg(ctx.theme.warning)
+                .add_modifier(Modifier::BOLD),
+        ));
+    }
+
+    if let Some(port) = ctx.web_server_port {
+        header_spans.push(Span::styled(
+            " • ",
+            Style::default().fg(ctx.theme.text_muted),
+        ));
+        header_spans.push(Span::styled(
+            format!(" 🌐 http://127.0.0.1:{port} "),
+            Style::default()
+                .fg(ctx.theme.accent)
                 .add_modifier(Modifier::BOLD),
         ));
     }

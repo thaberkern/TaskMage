@@ -159,6 +159,13 @@ pub enum Commands {
 
     /// Start the Model Context Protocol (MCP) JSON-RPC 2.0 server over stdio
     Mcp,
+
+    /// Start the embedded web server and serve the Web UI
+    Serve {
+        /// Port to bind the web server (defaults to configured port or 1337)
+        #[arg(short, long)]
+        port: Option<u16>,
+    },
 }
 
 #[derive(ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
@@ -391,6 +398,25 @@ pub fn execute_command(
             let mut service =
                 crate::service::TaskService::from_working_dir(file_override, working_dir)?;
             crate::mcp::run_mcp_server(&mut service, std::io::stdin().lock(), std::io::stdout())?;
+        }
+
+        Commands::Serve { port } => {
+            let loaded_config =
+                crate::config::Config::load_from_dir(&working_dir)?.unwrap_or_default();
+            let effective_port = port.unwrap_or(loaded_config.server_port);
+            let handle = crate::web::start_web_server(
+                working_dir,
+                file_override.map(|s| s.to_string()),
+                effective_port,
+            )?;
+            println!(
+                "🌐 TaskMage Web UI running at http://127.0.0.1:{}",
+                handle.port()
+            );
+            println!("Press Ctrl+C to stop.");
+            while handle.is_running() {
+                std::thread::sleep(std::time::Duration::from_millis(500));
+            }
         }
     }
 

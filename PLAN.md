@@ -1,8 +1,8 @@
 # TaskMage Implementation Plan
 
 ## Current Status
-- **Active Phase**: Phase 15 Completed (Live External File Change Detection & Auto-Reload Fully Verified)
-- **Last Updated**: 2026-12-08
+- **Active Phase**: Phase 16 Completed (Embedded Web Server & Single-Binary Web UI Verified)
+- **Last Updated**: 2026-12-11
 
 ---
 
@@ -265,6 +265,18 @@
 - [x] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
 - [x] Prompt user for Git commit approval for Phase 15
 
-
-
+### Phase 16: Embedded Web Server & Single-Binary Web UI
+- [x] Add `tiny_http = "0.12"` dependency to `Cargo.toml`
+- [x] Extend `Config` in `src/config/mod.rs` with `web_server_enabled` and `web_server_port` (default: 1337)
+- [x] Add localized messages for web server settings and status in `src/i18n/mod.rs` (DE / EN)
+- [x] Implement Settings UI integration in `src/ui/settings.rs` (enable toggle, port input)
+- [x] Implement embedded REST API & Server engine in `src/web/`
+- [x] Implement embedded Single-Page Web UI (Kanban board, List view, task modal, live sync, dark/light themes)
+- [x] Add `taskmage serve [--port <PORT>]` CLI subcommand in `src/cli.rs`
+- [x] Integrate background server lifecycle into `App` when enabled in settings
+- [x] Display Web UI indicator badge in TUI header/status bar when server is running
+- [x] Write integration tests in `tests/web_test.rs`
+- [x] Update documentation (`README.md`, `ARCHITECTURE.md` ADR-012)
+- [x] Run full verification suite (`cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`)
+- [ ] Prompt user for Git commit approval for Phase 16
 
