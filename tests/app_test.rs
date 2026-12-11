@@ -738,3 +738,65 @@ fn test_manual_reload_shortcut() {
             || app.status_message.as_ref().unwrap().contains("reloaded")
     );
 }
+
+#[test]
+fn test_render_all_views_headless() {
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+
+    let dir = tempdir().unwrap();
+    let dir_path = dir.path().to_path_buf();
+
+    let backend = TestBackend::new(120, 40);
+    let mut terminal = Terminal::new(backend).unwrap();
+
+    // 1. Onboarding render
+    let mut app = App::new(None, dir_path).unwrap();
+    terminal.draw(|f| app.render(f)).unwrap();
+
+    // Confirm onboarding
+    if let AppView::Onboarding(ref mut state) = app.view {
+        state.input = "tasks.md".to_string();
+    }
+    app.handle_key(key(KeyCode::Enter)).unwrap();
+
+    // 2. TaskList (Horizontal and Vertical layouts, hide completed on/off)
+    terminal.draw(|f| app.render(f)).unwrap();
+    app.config.layout = taskmage::config::ListLayout::Vertical;
+    terminal.draw(|f| app.render(f)).unwrap();
+    app.config.hide_completed = true;
+    terminal.draw(|f| app.render(f)).unwrap();
+
+    // 3. Kanban view render
+    app.active_tab = MainTab::Kanban;
+    terminal.draw(|f| app.render(f)).unwrap();
+
+    // 4. Task Modal render
+    app.handle_key(key(KeyCode::Char('a'))).unwrap();
+    terminal.draw(|f| app.render(f)).unwrap();
+    app.handle_key(key(KeyCode::Esc)).unwrap();
+
+    // 5. Confirm Modal render (Delete task and Purge completed)
+    app.handle_key(key(KeyCode::Char('d'))).unwrap();
+    terminal.draw(|f| app.render(f)).unwrap();
+    app.handle_key(key(KeyCode::Esc)).unwrap();
+
+    app.view = AppView::ConfirmDelete(taskmage::ui::confirm_modal::ConfirmModalState::new_purge(3));
+    terminal.draw(|f| app.render(f)).unwrap();
+    app.handle_key(key(KeyCode::Esc)).unwrap();
+
+    // 6. Settings render (including port dialog and status dialog)
+    app.handle_key(key(KeyCode::Char('c'))).unwrap();
+    terminal.draw(|f| app.render(f)).unwrap();
+
+    if let AppView::Settings(ref mut s) = app.view {
+        s.open_port_dialog();
+    }
+    terminal.draw(|f| app.render(f)).unwrap();
+
+    if let AppView::Settings(ref mut s) = app.view {
+        s.port_dialog = None;
+        s.open_add_dialog();
+    }
+    terminal.draw(|f| app.render(f)).unwrap();
+}
